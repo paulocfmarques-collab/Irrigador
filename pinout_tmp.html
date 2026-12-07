@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>pinout.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="pinout--irrigador-esp8266-hw-364a">Pinout — Irrigador ESP8266 HW-364A</h1>
+<p>Este documento descreve as ligações usadas pelo firmware atual e distingue os sinais ativos das expansões planejadas.</p>
+<h2 id="hardware">Hardware</h2>
+<ul>
+<li>ESP8266 HW-364A com OLED integrado de 0,96 polegada.</li>
+<li>Sensor capacitivo de umidade do solo com saída analógica.</li>
+<li>Display SSD1306 128 × 64, endereço I²C <code>0x3C</code>.</li>
+</ul>
+<h2 id="oled-integrado">OLED integrado</h2>
+<table>
+<thead>
+<tr>
+<th>Sinal</th>
+<th style="text-align:right">GPIO</th>
+<th>Identificação na placa</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SDA</td>
+<td style="text-align:right">GPIO14</td>
+<td>D5</td>
+<td>I²C do OLED (<code>Wire.begin(14, 12)</code>)</td>
+</tr>
+<tr>
+<td>SCL</td>
+<td style="text-align:right">GPIO12</td>
+<td>D6</td>
+<td>I²C do OLED (<code>Wire.begin(14, 12)</code>)</td>
+</tr>
+<tr>
+<td>Endereço</td>
+<td style="text-align:right">—</td>
+<td>—</td>
+<td><code>0x3C</code></td>
+</tr>
+</tbody>
+</table>
+<p>O display está integrado à placa e usa D5 e D6 conforme a configuração atual do projeto.</p>
+<h2 id="sensor-de-umidade">Sensor de umidade</h2>
+<h3 id="ligação-usada">Ligação usada</h3>
+<table>
+<thead>
+<tr>
+<th>Sensor</th>
+<th>ESP8266</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VCC</code></td>
+<td><code>3V3</code></td>
+</tr>
+<tr>
+<td><code>GND</code></td>
+<td><code>GND</code></td>
+</tr>
+<tr>
+<td><code>AO</code></td>
+<td><code>A0</code></td>
+</tr>
+</tbody>
+</table>
+<p>A saída analógica é a utilizada para calcular o percentual. Confira a faixa de tensão compatível com a entrada <code>A0</code> da sua placa antes de conectar o sensor.</p>
+<h3 id="saída-digital-alternativa">Saída digital alternativa</h3>
+<table>
+<thead>
+<tr>
+<th>Sensor</th>
+<th>ESP8266</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DO</code></td>
+<td>GPIO digital escolhido</td>
+</tr>
+</tbody>
+</table>
+<p>A saída digital informa apenas o estado do comparador do módulo. O firmware atual não lê <code>DO</code>.</p>
+<h2 id="conflito-conhecido-pino-do-relé">Conflito conhecido: pino do relé</h2>
+<p><code>config.h</code> define atualmente <code>PIN_RELE_BOMBA = D5</code>, mas D5 (<code>GPIO14</code>) já é usado como SDA do OLED. O firmware atual ainda não configura nem aciona o relé. <strong>Não conecte o relé a D5 enquanto o OLED estiver ligado.</strong></p>
+<p>Antes de implementar o acionamento da bomba:</p>
+<ol>
+<li>Escolha um GPIO que esteja livre e seja adequado durante a inicialização do ESP8266.</li>
+<li>Atualize <code>PIN_RELE_BOMBA</code> em <code>config.h</code> e este documento.</li>
+<li>Verifique o comportamento de boot da placa e do módulo de relé.</li>
+<li>Use estágio de acionamento e alimentação apropriados; não ligue a bomba diretamente ao GPIO.</li>
+</ol>
+<p>D7 (<code>GPIO13</code>) aparece como possibilidade de expansão, mas não está configurado nem validado para essa função neste firmware.</p>
+<h2 id="mapa-de-uso-atual">Mapa de uso atual</h2>
+<table>
+<thead>
+<tr>
+<th>Pino</th>
+<th style="text-align:right">GPIO</th>
+<th>Estado no projeto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A0</td>
+<td style="text-align:right">Entrada ADC</td>
+<td>Sensor capacitivo, saída <code>AO</code></td>
+</tr>
+<tr>
+<td>D5</td>
+<td style="text-align:right">GPIO14</td>
+<td>SDA do OLED; também definido incorretamente como pino de relé futuro</td>
+</tr>
+<tr>
+<td>D6</td>
+<td style="text-align:right">GPIO12</td>
+<td>SCL do OLED</td>
+</tr>
+<tr>
+<td>D7</td>
+<td style="text-align:right">GPIO13</td>
+<td>Sem uso pelo firmware; possibilidade futura sujeita a validação</td>
+</tr>
+</tbody>
+</table>
+<p>Não trate os demais pinos como automaticamente livres: confirme o esquema da placa HW-364A e os requisitos de inicialização do ESP8266 antes de conectar novos periféricos.</p>
+<h2 id="calibração">Calibração</h2>
+<p>Os parâmetros <code>SENSOR_SECO</code> e <code>SENSOR_MOLHADO</code>, atualmente <code>850</code> e <code>350</code>, estão em <code>config.h</code>. Faça medições com o sensor real e atualize esses valores para a montagem e o substrato utilizados. Consulte o <a href="README.md#calibra%C3%A7%C3%A3o-do-sensor">README principal</a>.</p>
+
+</body>
+</html>
