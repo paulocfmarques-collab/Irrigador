@@ -38,27 +38,31 @@ A saída analógica é a utilizada para calcular o percentual. Confira a faixa d
 
 A saída digital informa apenas o estado do comparador do módulo. O firmware atual não lê `DO`.
 
-## Conflito conhecido: pino do relé
+## Relé da bomba (reservado)
 
-`config.h` define atualmente `PIN_RELE_BOMBA = D5`, mas D5 (`GPIO14`) já é usado como SDA do OLED. O firmware atual ainda não configura nem aciona o relé. **Não conecte o relé a D5 enquanto o OLED estiver ligado.**
+`config.h` reserva `PIN_RELE_BOMBA = D7` (`GPIO13`). D7 não conflita com o OLED, que usa D5 e D6 nesta configuração. O firmware ainda não configura nem aciona o relé; essa definição apenas reserva o pino para uma implementação futura.
 
 Antes de implementar o acionamento da bomba:
 
-1. Escolha um GPIO que esteja livre e seja adequado durante a inicialização do ESP8266.
-2. Atualize `PIN_RELE_BOMBA` em `config.h` e este documento.
-3. Verifique o comportamento de boot da placa e do módulo de relé.
-4. Use estágio de acionamento e alimentação apropriados; não ligue a bomba diretamente ao GPIO.
+1. Verifique se D7 está exposto e livre na revisão da sua placa.
+2. Configure o GPIO para manter o relé desligado durante a inicialização e confirme a polaridade do módulo.
+3. Use estágio de acionamento e alimentação apropriados; não ligue a bobina do relé ou a bomba diretamente ao GPIO.
 
-D7 (`GPIO13`) aparece como possibilidade de expansão, mas não está configurado nem validado para essa função neste firmware.
+## Botão FLASH — troca de página
+
+O botão FLASH integrado é lido em `D3` (`GPIO0`) com `INPUT_PULLUP`; pressionado, o sinal fica em nível baixo. Um toque curto alterna entre a página de umidade e a página de diagnóstico do sensor. A leitura usa debounce de 50 ms.
+
+GPIO0 também participa da seleção do modo de boot. Não mantenha FLASH pressionado ao ligar ou reiniciar a placa; isso pode iniciar o modo de gravação em vez do firmware.
 
 ## Mapa de uso atual
 
 | Pino | GPIO | Estado no projeto |
 |---|---:|---|
 | A0 | Entrada ADC | Sensor capacitivo, saída `AO` |
-| D5 | GPIO14 | SDA do OLED; também definido incorretamente como pino de relé futuro |
+| D5 | GPIO14 | SDA do OLED |
 | D6 | GPIO12 | SCL do OLED |
-| D7 | GPIO13 | Sem uso pelo firmware; possibilidade futura sujeita a validação |
+| D7 | GPIO13 | Reservado em `config.h` para o futuro relé; ainda não acionado pelo firmware |
+| D3 | GPIO0 | Botão FLASH integrado; troca de página, respeitando a restrição de boot |
 
 Não trate os demais pinos como automaticamente livres: confirme o esquema da placa HW-364A e os requisitos de inicialização do ESP8266 antes de conectar novos periféricos.
 

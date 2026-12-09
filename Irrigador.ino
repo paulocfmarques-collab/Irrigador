@@ -7,9 +7,37 @@ SensorSolo sensor;
 Irrigador irrigador(sensor);
 DisplayOLED oled;
 
+bool botaoAnterior = HIGH;
+bool botaoEstavel = HIGH;
+uint32_t instanteMudancaBotao = 0;
+
+bool botaoPaginaPressionado()
+{
+    const bool leitura = digitalRead(Config::PIN_BOTAO_PAGINA);
+
+    if (leitura != botaoAnterior)
+    {
+        botaoAnterior = leitura;
+        instanteMudancaBotao = millis();
+    }
+
+    if ((millis() - instanteMudancaBotao) >= Config::DEBOUNCE_BOTAO_MS &&
+        leitura != botaoEstavel)
+    {
+        botaoEstavel = leitura;
+        return botaoEstavel == LOW;
+    }
+
+    return false;
+}
+
 void setup()
 {
     Serial.begin(Config::SERIAL_BAUDRATE);
+    pinMode(Config::PIN_BOTAO_PAGINA, INPUT_PULLUP);
+    botaoAnterior = digitalRead(Config::PIN_BOTAO_PAGINA);
+    botaoEstavel = botaoAnterior;
+    instanteMudancaBotao = millis();
 
     if (!oled.iniciar())
     {
@@ -26,17 +54,40 @@ void setup()
 
 void loop()
 {
-    int raw = sensor.lerRaw();
-    int umidade = irrigador.obterUmidade();
+    static int raw = 0;
+    static int umidade = 0;
+    static uint32_t ultimaLeitura = 0;
+    static bool primeiraLeitura = true;
+    bool atualizarTela = false;
 
-    Serial.print("ADC: ");
-    Serial.print(raw);
+    if (botaoPaginaPressionado())
+    {
+        oled.alternarPagina();
+        atualizarTela = true;
+    }
 
-    Serial.print("  Umidade: ");
-    Serial.print(umidade);
-    Serial.println("%");
+    const uint32_t agora = millis();
+    if (primeiraLeitura || (agora - ultimaLeitura) >= Config::TEMPO_LEITURA_MS)
+    {
+        primeiraLeitura = false;
+        ultimaLeitura = agora;
+        raw = sensor.lerRaw();
+        umidade = irrigador.obterUmidade();
 
-    oled.mostrar(umidade, irrigador.obterDescricao());
+        Serial.print("ADC: ");
+        Serial.print(raw);
 
-    delay(Config::TEMPO_LEITURA_MS);
+        Serial.print("  Umidade: ");
+        Serial.print(umidade);
+        Serial.println("%");
+
+        atualizarTela = true;
+    }
+
+    if (atualizarTela)
+    {
+        oled.mostrar(raw, umidade, irrigador.obterDescricao());
+    }
+
+    delay(1);
 }

@@ -7,8 +7,11 @@ Histórico das alterações documentadas para o projeto.
 ### Documentação
 
 - README revisado para refletir os módulos, as conexões, a calibração e o comportamento presentes no firmware.
-- Criado `README_GITHUB.md` com apresentação ampliada para a página do repositório.
-- Pinout revisado para registrar o conflito entre o pino do relé configurado como D5 e o SDA do OLED.
+- README atualizado com a pinagem reservada para o futuro relé em D7/GPIO13.
+- Pinout revisado para indicar D7 como GPIO reservado para o relé, sem acionamento implementado.
+- Botão FLASH em D3/GPIO0 passou a alternar entre a tela de umidade e a tela de diagnóstico do sensor.
+- Adicionada leitura do botão com pull-up interno e debounce não bloqueante.
+- Ciclo principal passou a atualizar as leituras periodicamente, sem o atraso de um segundo que bloqueava a leitura do botão.
 - Registrado que o firmware atual monitora o solo e ainda não controla uma bomba nem oferece conectividade de rede.
 
 ## v0.2.0
@@ -37,6 +40,6 @@ Histórico das alterações documentadas para o projeto.
 
 ### Planejado
 
-- Escolha e validação de um GPIO para futuro controle da bomba; o pino `D5` atualmente definido em `config.h` conflita com o SDA do OLED.
+- Implementação e validação do acionamento do relé em D7, incluindo estado seguro durante a inicialização.
 - Classe de acionamento, relé apropriado e lógica de histerese.
 - Interface web, Telegram, MQTT e integração com Grafana.

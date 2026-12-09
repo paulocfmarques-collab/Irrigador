@@ -26,6 +26,7 @@ O firmware classifica esse percentual em quatro estados e apresenta os dados no 
 - Converte a leitura ADC em um percentual calibrável entre 0% e 100%.
 - Classifica o resultado como muito seco, seco, ideal ou úmido.
 - Exibe percentual e estado em um OLED SSD1306 128 × 64.
+- Alterna entre a tela de umidade e a tela de diagnóstico com um toque curto no botão FLASH.
 - Envia leitura ADC e percentual pela serial a 115200 baud.
 - Mantém pinos, limites e parâmetros em um único arquivo de configuração.
 
@@ -106,8 +107,11 @@ Os pontos de corte são configuráveis em `config.h`.
 | Sensor `GND` | `GND` |
 | OLED `SDA` | `D5` / `GPIO14` |
 | OLED `SCL` | `D6` / `GPIO12` |
+| Relé da bomba (reservado) | `D7` / `GPIO13` |
 
-**Atenção:** `PIN_RELE_BOMBA` ainda está definido como `D5` em `config.h`, o mesmo pino usado pelo SDA do OLED. O relé não é acionado no firmware atual. Escolha um pino separado e atualize a configuração e [`pinout.md`](pinout.md) antes de desenvolver o controle da bomba.
+`PIN_RELE_BOMBA` está reservado em `D7` (`GPIO13`), livre dos pinos usados pelo OLED. O firmware ainda não configura nem aciona o relé. Use um estágio de acionamento adequado e defina o estado desligado durante a inicialização antes de implementar o controle da bomba.
+
+O botão FLASH (`D3`/`GPIO0`) alterna entre duas páginas: umidade e estado do solo; leitura ADC e parâmetros de calibração. O botão é ativo em nível baixo e tem debounce de 50 ms. Evite mantê-lo pressionado ao ligar ou reiniciar a placa, pois GPIO0 também seleciona o modo de inicialização do ESP8266.
 
 ## Estrutura
 
@@ -118,14 +122,13 @@ Os pontos de corte são configuráveis em `config.h`.
 ├── Irrigador.h / Irrigador.cpp
 ├── DisplayOLED.h / DisplayOLED.cpp
 ├── README.md
-├── README_GITHUB.md
 ├── pinout.md
 └── changelog.md
 ```
 
 ## Roadmap
 
-- [ ] Definir um GPIO livre para o futuro relé.
+- [ ] Implementar e testar o controle do relé em D7 com estado seguro durante a inicialização.
 - [ ] Implementar controle seguro de bomba com histerese.
 - [ ] Avaliar interface web e MQTT.
 - [ ] Registrar histórico de medições.
@@ -133,8 +136,7 @@ Os pontos de corte são configuráveis em `config.h`.
 
 ## Documentação do projeto
 
-- [`README.md`](README.md): guia principal e estado atual.
-- [`pinout.md`](pinout.md): ligações, GPIOs e conflito conhecido.
+- [`pinout.md`](pinout.md): ligações e GPIO reservado para o relé.
 - [`changelog.md`](changelog.md): histórico de alterações.
 
 ---

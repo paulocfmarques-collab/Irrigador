@@ -4,7 +4,7 @@
 #include <Adafruit_GFX.h>
 #include <Wire.h>
 
-DisplayOLED::DisplayOLED() : display(Config::OLED_WIDTH, Config::OLED_HEIGHT, &Wire, -1)
+DisplayOLED::DisplayOLED() : display(Config::OLED_WIDTH, Config::OLED_HEIGHT, &Wire, -1), paginaAtual(0)
 {
 }
 
@@ -23,7 +23,12 @@ bool DisplayOLED::iniciar()
     return true;
 }
 
-void DisplayOLED::mostrar(int percentual, const char* estado)
+void DisplayOLED::alternarPagina()
+{
+    paginaAtual = (paginaAtual + 1) % 2;
+}
+
+void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado)
 {
     display.clearDisplay();
 
@@ -31,16 +36,37 @@ void DisplayOLED::mostrar(int percentual, const char* estado)
 
     display.setTextSize(1);
     display.setCursor(0, 0);
-    display.println(Config::TITULO);
 
-    display.setTextSize(3);
-    display.setCursor(0, 18);
-    display.print(percentual);
-    display.print("%");
+    if (paginaAtual == 0)
+    {
+        display.println(Config::TITULO);
 
-    display.setTextSize(1);
-    display.setCursor(0, 54);
-    display.println(estado);
+        display.setTextSize(3);
+        display.setCursor(0, 18);
+        display.print(percentual);
+        display.print("%");
+
+        display.setTextSize(1);
+        display.setCursor(0, 54);
+        display.println(estado);
+    }
+    else
+    {
+        display.println("Diagnostico / sensor");
+
+        display.setTextSize(2);
+        display.setCursor(0, 16);
+        display.print("ADC: ");
+        display.println(leituraRaw);
+
+        display.setTextSize(1);
+        display.setCursor(0, 40);
+        display.print("Seco: ");
+        display.println(Config::SENSOR_SECO);
+        display.setCursor(0, 50);
+        display.print("Molhado: ");
+        display.println(Config::SENSOR_MOLHADO);
+    }
 
     display.display();
 }

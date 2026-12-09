@@ -6,11 +6,13 @@ class DisplayOLED
 {
   private:
     Adafruit_SSD1306 display;
+    uint8_t paginaAtual;
 
   public:
     DisplayOLED();
 
     bool iniciar();
 
-    void mostrar(int percentual, const char* estado);
+    void alternarPagina();
+    void mostrar(int leituraRaw, int percentual, const char* estado);
 };
