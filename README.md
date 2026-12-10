@@ -25,9 +25,11 @@ O firmware classifica esse percentual em quatro estados e apresenta os dados no 
 - Lê o sensor capacitivo pela entrada `A0`.
 - Converte a leitura ADC em um percentual calibrável entre 0% e 100%.
 - Classifica o resultado como muito seco, seco, ideal ou úmido.
+- Monitora a presença de água no reservatório com um sensor capacitivo XKC-Y25-PNP.
+- Emite bipes periódicos quando a umidade do solo fica abaixo de 50% na escala calibrada.
 - Exibe percentual e estado em um OLED SSD1306 128 × 64.
 - Alterna entre a tela de umidade e a tela de diagnóstico com um toque curto no botão FLASH.
-- Envia leitura ADC e percentual pela serial a 115200 baud.
+- Envia leitura ADC, percentual, estado do reservatório e nível lógico bruto de D2 pela serial a 115200 baud.
 - Mantém pinos, limites e parâmetros em um único arquivo de configuração.
 
 ## Componentes
@@ -37,6 +39,7 @@ O firmware classifica esse percentual em quatro estados e apresenta os dados no 
 | ESP8266 HW-364A OLED | Processamento, ADC e display integrado |
 | Sensor capacitivo de umidade | Leitura analógica em `A0` |
 | OLED SSD1306 128 × 64 | Interface local por I²C, endereço `0x3C` |
+| Buzzer piezo passivo | Tom intermitente quando o solo está seco; acionado por transistor |
 
 Para conexões completas, consulte [`pinout.md`](pinout.md).
 
@@ -45,16 +48,19 @@ Para conexões completas, consulte [`pinout.md`](pinout.md).
 ```mermaid
 flowchart LR
     sensor[SensorSolo] -->|ADC e percentual| core[Irrigador]
+    nivel[SensorNivelAgua] -->|água disponível| core
     core -->|estado e percentual| oled[DisplayOLED]
     core -->|leitura e percentual| serial[Monitor serial]
+    core -->|solo abaixo do limite| buzzer[Buzzer passivo]
 ```
 
 | Módulo | Responsabilidade |
 |---|---|
 | `SensorSolo` | Lê `A0` e converte ADC em percentual com os pontos de calibração. |
+| `SensorNivelAgua` | Lê a saída do XKC-Y25-PNP e indica se há água no nível do sensor. |
 | `Irrigador` | Classifica o percentual usando os limites de `config.h`. |
 | `DisplayOLED` | Inicializa o OLED e atualiza as informações visuais. |
-| `Irrigador.ino` | Inicializa os módulos e executa o ciclo periódico. |
+| `Irrigador.ino` | Inicializa os módulos, executa o ciclo periódico e controla o aviso sonoro. |
 
 ## Começar
 
@@ -107,9 +113,17 @@ Os pontos de corte são configuráveis em `config.h`.
 | Sensor `GND` | `GND` |
 | OLED `SDA` | `D5` / `GPIO14` |
 | OLED `SCL` | `D6` / `GPIO12` |
+| Sensor de nível `OUT` (após divisor) | `D2` / `GPIO4` |
+| Buzzer passivo (com transistor) | `D1` / `GPIO5` |
 | Relé da bomba (reservado) | `D7` / `GPIO13` |
 
 `PIN_RELE_BOMBA` está reservado em `D7` (`GPIO13`), livre dos pinos usados pelo OLED. O firmware ainda não configura nem aciona o relé. Use um estágio de acionamento adequado e defina o estado desligado durante a inicialização antes de implementar o controle da bomba.
+
+O sensor XKC-Y25-PNP deve ser alimentado em **5 V regulados**. A saída PNP pode chegar à tensão de alimentação, portanto não conecte `OUT` diretamente ao ESP8266. Use divisor de 10 kΩ em série entre `OUT` e `D2`, e 20 kΩ entre `D2` e GND; com 5 V, o sinal fica em aproximadamente 3,33 V. Una o GND do sensor ao GND do ESP8266. Deixe o fio preto `M` isolado para a configuração normalmente aberta: saída alta quando detecta água. O sensor usa `LOW` como ausência de água. Não alimente o sensor em 12 V com esse divisor.
+
+O firmware exibe e registra o estado do nível. Como o controle do relé ainda não existe, essa leitura **ainda não desliga uma bomba automaticamente**.
+
+O buzzer piezo passivo em D1/GPIO5 recebe um tom de 2,5 kHz por 180 ms, repetido a cada 5 s, enquanto a umidade estiver abaixo de `LIMITE_SECO` (50%) e a tela principal estiver ativa. Ao alternar para a tela de diagnóstico, o buzzer é silenciado; ao voltar à tela principal, o aviso recomeça se o solo continuar seco. O buzzer deve ser acionado por transistor, conforme o esquema em [`pinout.md`](pinout.md).
 
 O botão FLASH (`D3`/`GPIO0`) alterna entre duas páginas: umidade e estado do solo; leitura ADC e parâmetros de calibração. O botão é ativo em nível baixo e tem debounce de 50 ms. Evite mantê-lo pressionado ao ligar ou reiniciar a placa, pois GPIO0 também seleciona o modo de inicialização do ESP8266.
 
@@ -119,6 +133,7 @@ O botão FLASH (`D3`/`GPIO0`) alterna entre duas páginas: umidade e estado do s
 ├── Irrigador.ino
 ├── config.h
 ├── SensorSolo.h / SensorSolo.cpp
+├── SensorNivelAgua.h / SensorNivelAgua.cpp
 ├── Irrigador.h / Irrigador.cpp
 ├── DisplayOLED.h / DisplayOLED.cpp
 ├── README.md

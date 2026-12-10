@@ -14,5 +14,6 @@ class DisplayOLED
     bool iniciar();
 
     void alternarPagina();
-    void mostrar(int leituraRaw, int percentual, const char* estado);
+    bool telaPrincipalAtiva() const;
+    void mostrar(int leituraRaw, int percentual, const char* estado, bool aguaDisponivel);
 };

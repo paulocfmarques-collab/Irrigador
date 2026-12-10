@@ -28,7 +28,12 @@ void DisplayOLED::alternarPagina()
     paginaAtual = (paginaAtual + 1) % 2;
 }
 
-void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado)
+bool DisplayOLED::telaPrincipalAtiva() const
+{
+    return paginaAtual == 0;
+}
+
+void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado, bool aguaDisponivel)
 {
     display.clearDisplay();
 
@@ -47,7 +52,9 @@ void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado)
         display.print("%");
 
         display.setTextSize(1);
-        display.setCursor(0, 54);
+        display.setCursor(0, 44);
+        display.println(aguaDisponivel ? "Reservatorio: OK" : "SEM AGUA NO RESERV.");
+        display.setCursor(0, 56);
         display.println(estado);
     }
     else
@@ -55,17 +62,20 @@ void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado)
         display.println("Diagnostico / sensor");
 
         display.setTextSize(2);
-        display.setCursor(0, 16);
+        display.setCursor(0, 14);
         display.print("ADC: ");
         display.println(leituraRaw);
 
         display.setTextSize(1);
-        display.setCursor(0, 40);
+        display.setCursor(0, 34);
         display.print("Seco: ");
         display.println(Config::SENSOR_SECO);
-        display.setCursor(0, 50);
+        display.setCursor(0, 44);
         display.print("Molhado: ");
         display.println(Config::SENSOR_MOLHADO);
+        display.setCursor(0, 54);
+        display.print("Agua: ");
+        display.println(aguaDisponivel ? "OK" : "NAO DETECTADA");
     }
 
     display.display();
