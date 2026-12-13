@@ -6,8 +6,10 @@ enum class EstadoSolo
 {
     MUITO_SECO,
     SECO,
+    ABAIXO_IDEAL,
     IDEAL,
-    UMIDO
+    UMIDO,
+    ENCHARCADO
 };
 
 class Irrigador

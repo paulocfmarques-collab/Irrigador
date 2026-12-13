@@ -20,10 +20,16 @@ EstadoSolo Irrigador::obterEstado()
     if (umidade < Config::LIMITE_SECO)
         return EstadoSolo::SECO;
 
+    if (umidade < Config::LIMITE_IDEAL_INICIO)
+        return EstadoSolo::ABAIXO_IDEAL;
+
     if (umidade < Config::LIMITE_IDEAL)
         return EstadoSolo::IDEAL;
 
-    return EstadoSolo::UMIDO;
+    if (umidade <= Config::LIMITE_ENCHARCADO)
+        return EstadoSolo::UMIDO;
+
+    return EstadoSolo::ENCHARCADO;
 }
 
 const char* Irrigador::obterDescricao()
@@ -36,11 +42,17 @@ const char* Irrigador::obterDescricao()
     case EstadoSolo::SECO:
         return Config::SECO;
 
+    case EstadoSolo::ABAIXO_IDEAL:
+        return Config::ABAIXO_IDEAL;
+
     case EstadoSolo::IDEAL:
         return Config::IDEAL;
 
     case EstadoSolo::UMIDO:
         return Config::UMIDO;
+
+    case EstadoSolo::ENCHARCADO:
+        return Config::ENCHARCADO;
 
     default:
         return "N/A";

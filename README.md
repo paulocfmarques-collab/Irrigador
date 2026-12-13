@@ -2,158 +2,168 @@
 
 # Irrigador Inteligente
 
-### Monitoramento de umidade do solo com ESP8266 e display OLED
+### Controle automático de irrigação com ESP8266, painel web e integrações locais
 
-Firmware Arduino para ler um sensor capacitivo, estimar a umidade do solo e apresentar o resultado localmente.
+Firmware Arduino para a placa ESP8266 HW-364A com OLED integrado, sensor capacitivo de solo, sensor de nível do reservatório, buzzer e bomba acionada por relé.
 
-![Plataforma](https://img.shields.io/badge/plataforma-ESP8266-239120?logo=espressif&logoColor=white)
-![Linguagem](https://img.shields.io/badge/linguagem-C%2B%2B-00599C?logo=cplusplus&logoColor=white)
-![Estado](https://img.shields.io/badge/estado-monitoramento-informational)
+![ESP8266](https://img.shields.io/badge/MCU-ESP8266-239120?logo=espressif&logoColor=white)
+![Arduino](https://img.shields.io/badge/Firmware-Arduino_C%2B%2B-00878F?logo=arduino&logoColor=white)
+![Web](https://img.shields.io/badge/Painel-Web-2563eb)
+![Home Assistant](https://img.shields.io/badge/Home_Assistant-MQTT-18BCF2?logo=homeassistant&logoColor=white)
+![Prometheus](https://img.shields.io/badge/M%C3%A9tricas-Prometheus-E6522C?logo=prometheus&logoColor=white)
 
 </div>
 
 ---
 
-## Visão geral
+## O que o projeto faz
 
-O **Irrigador Inteligente** usa uma placa ESP8266 HW-364A com display OLED integrado de 0,96 polegada. Um sensor capacitivo conectado à entrada analógica fornece a leitura usada para calcular um percentual relativo de umidade.
+- Mede a umidade relativa do substrato pela entrada ADC `A0`.
+- Para o lírio-da-paz, inicia a irrigação abaixo de 40% e para ao atingir 70%; classifica abaixo de 25% como crítico e acima de 80% como encharcado.
+- Mantém a bomba ligada por 5 segundos e aguarda 30 segundos para absorção antes de uma nova leitura.
+- Interrompe a bomba imediatamente quando o sensor indica falta de água no reservatório.
+- Limita o ciclo a 12 pulsos; o limite gera falha no OLED e na serial e bloqueia novo ciclo até reiniciar após inspeção.
+- Emite tons diferentes para solo seco e reservatório vazio; o buzzer fica silencioso fora da tela principal.
+- O botão FLASH percorre quatro telas OLED: umidade, diagnóstico, rede/web e relógio/NTP.
+- Mantém no ESP as 10 irrigações concluídas mais recentes, com data, hora e umidade.
+- Oferece painel web com estado do solo, reservatório, bomba, rede, relógio e comandos de diagnóstico.
+- Configura até cinco redes Wi-Fi, fuso horário e horário de verão pelo navegador.
+- Sincroniza o relógio por NTP.
+- Atualiza o firmware pela rede usando **ArduinoOTA na Arduino IDE**.
+- Publica métricas em `/metrics` para Prometheus.
+- Integra sensores do irrigador ao Home Assistant por MQTT Discovery.
 
-O firmware classifica esse percentual em quatro estados e apresenta os dados no OLED e no monitor serial. A implementação atual é de **monitoramento**: o controle de uma bomba está previsto, mas ainda não faz parte do firmware.
+## Hardware e pinagem
 
-## O que ele faz
-
-- Lê o sensor capacitivo pela entrada `A0`.
-- Converte a leitura ADC em um percentual calibrável entre 0% e 100%.
-- Classifica o resultado como muito seco, seco, ideal ou úmido.
-- Monitora a presença de água no reservatório com um sensor capacitivo XKC-Y25-PNP.
-- Emite bipes periódicos quando a umidade do solo fica abaixo de 50% na escala calibrada.
-- Exibe percentual e estado em um OLED SSD1306 128 × 64.
-- Alterna entre a tela de umidade e a tela de diagnóstico com um toque curto no botão FLASH.
-- Envia leitura ADC, percentual, estado do reservatório e nível lógico bruto de D2 pela serial a 115200 baud.
-- Mantém pinos, limites e parâmetros em um único arquivo de configuração.
-
-## Componentes
-
-| Componente | Uso no projeto |
+| Sinal | ESP8266 HW-364A |
 |---|---|
-| ESP8266 HW-364A OLED | Processamento, ADC e display integrado |
-| Sensor capacitivo de umidade | Leitura analógica em `A0` |
-| OLED SSD1306 128 × 64 | Interface local por I²C, endereço `0x3C` |
-| Buzzer piezo passivo | Tom intermitente quando o solo está seco; acionado por transistor |
+| Sensor de solo `AO` | `A0` |
+| OLED `SDA` / `SCL` | `D5` / `D6` |
+| Botão FLASH | `D3` / `GPIO0` |
+| Sensor XKC-Y25-PNP `OUT`, após divisor | `D2` / `GPIO4` |
+| Buzzer passivo, via transistor | `D1` / `GPIO5` |
+| Entrada `IN` do relé, disparo H | `D7` / `GPIO13` |
 
-Para conexões completas, consulte [`pinout.md`](pinout.md).
+O XKC-Y25-PNP usa alimentação regulada de 5 V. A saída PNP passa pelo divisor resistivo de 10 kΩ em série e 20 kΩ entre D2 e GND. O buzzer não é acionado diretamente pelo GPIO. A placa e o módulo de relé usam a fonte externa de 5 V / 3 A descrita nos esquemas; a corrente de partida da bomba precisa caber na capacidade da fonte, do relé e dos fios.
 
-## Arquitetura
+- [Esquema elétrico em Mermaid](esquema_eletrico.md)
+- [Pinout e ligações detalhadas](pinout.md)
 
-```mermaid
-flowchart LR
-    sensor[SensorSolo] -->|ADC e percentual| core[Irrigador]
-    nivel[SensorNivelAgua] -->|água disponível| core
-    core -->|estado e percentual| oled[DisplayOLED]
-    core -->|leitura e percentual| serial[Monitor serial]
-    core -->|solo abaixo do limite| buzzer[Buzzer passivo]
-```
+## Compilar e carregar
 
-| Módulo | Responsabilidade |
+1. Instale o suporte a placas ESP8266 na Arduino IDE e selecione uma placa ESP8266 compatível com a HW-364A.
+2. Instale as bibliotecas **Adafruit GFX Library**, **Adafruit SSD1306** e **PubSubClient**.
+3. Abra `Irrigador.ino`, confira os parâmetros em `config.h` e compile.
+4. Faça a primeira gravação por USB. A atualização pela IDE na rede depende da opção de flash selecionada oferecer espaço para OTA.
+5. Abra o Monitor Serial em 115200 baud.
+
+Não compilei nem testei esta adaptação. Compile e valide na sua placa antes de usar o OTA ou conectar a bomba.
+
+## Primeiro acesso e redes Wi-Fi
+
+O ponto de acesso de configuração usa:
+
+| Configuração | Valor inicial |
 |---|---|
-| `SensorSolo` | Lê `A0` e converte ADC em percentual com os pontos de calibração. |
-| `SensorNivelAgua` | Lê a saída do XKC-Y25-PNP e indica se há água no nível do sensor. |
-| `Irrigador` | Classifica o percentual usando os limites de `config.h`. |
-| `DisplayOLED` | Inicializa o OLED e atualiza as informações visuais. |
-| `Irrigador.ino` | Inicializa os módulos, executa o ciclo periódico e controla o aviso sonoro. |
+| SSID | `Irrigador_CONFIG` |
+| Senha | `Irriga2026` |
+| Endereço | `http://192.168.4.1/` |
 
-## Começar
+Conecte-se ao ponto de acesso e abra `/config`. É possível salvar até cinco redes; a placa tenta as redes na ordem dos campos. A senha em branco preserva a senha salva se o SSID não mudar. Depois de salvar, o ESP8266 reinicia.
 
-### Requisitos
+Quando conectado ao Wi-Fi, o painel abre em `http://IP_DO_ESP8266/`. A configuração de redes também fica disponível em `/config`. Se a conexão cair, o portal reaparece; as novas tentativas às redes salvas são feitas sem bloquear o ciclo de irrigação.
 
-- Arduino IDE com suporte a placas ESP8266.
-- Placa ESP8266 HW-364A ou configuração compatível.
-- Bibliotecas **Adafruit SSD1306** e **Adafruit GFX Library**.
-- Sensor capacitivo ligado a `3V3`, `GND` e `A0`.
+Altere `NOME_PORTAL` e `SENHA_PORTAL` em `config.h` antes de instalar o dispositivo em uma rede compartilhada.
 
-### Compilar e carregar
+## Relógio
 
-1. Clone ou baixe este repositório.
-2. Abra `Irrigador.ino` na Arduino IDE.
-3. Instale as duas bibliotecas pelo gerenciador de bibliotecas.
-4. Selecione uma placa ESP8266 compatível e a porta correta.
-5. Confira a calibração em `config.h`, compile e carregue.
-6. Abra o monitor serial em 115200 baud para acompanhar as leituras.
+A página `/config` permite ajustar o fuso inteiro entre UTC−12 e UTC+14, ativar o acréscimo manual de uma hora e solicitar sincronização NTP. O padrão é UTC−3. A hora exige uma rede Wi-Fi com acesso à Internet e libera UDP 123/DNS para os servidores `a.st1.ntp.br`, `pool.ntp.org` e `time.nist.gov`.
 
-O projeto usa ainda `Wire` e funções do core Arduino para ESP8266, como `analogRead`, `map` e `constrain`.
+## Painel e serviços web
 
-## Calibrar o sensor
-
-Em [`config.h`](config.h), os pontos iniciais são `SENSOR_SECO = 850` e `SENSOR_MOLHADO = 350`. Calibre com o sensor e o solo que serão usados:
-
-1. Anote a leitura de `analogRead(A0)` na condição seca escolhida.
-2. Anote a leitura na condição úmida escolhida, sem submergir a eletrônica.
-3. Atualize `Config::SENSOR_SECO` e `Config::SENSOR_MOLHADO`.
-4. Verifique o resultado em diferentes condições de umidade e ajuste se necessário.
-
-A leitura seca corresponde a 0% e a úmida a 100%. O resultado é uma estimativa relativa, dependente do sensor, da instalação e do substrato.
-
-## Estados indicados
-
-| Percentual | Estado |
-|---:|---|
-| 0–29% | Muito seco |
-| 30–49% | Seco |
-| 50–74% | Ideal |
-| 75–100% | Úmido |
-
-Os pontos de corte são configuráveis em `config.h`.
-
-## Pinagem resumida
-
-| Sinal | ESP8266 |
+| Página/endpoint | Uso |
 |---|---|
-| Sensor `AO` | `A0` |
-| Sensor `VCC` | `3V3` |
-| Sensor `GND` | `GND` |
-| OLED `SDA` | `D5` / `GPIO14` |
-| OLED `SCL` | `D6` / `GPIO12` |
-| Sensor de nível `OUT` (após divisor) | `D2` / `GPIO4` |
-| Buzzer passivo (com transistor) | `D1` / `GPIO5` |
-| Relé da bomba (reservado) | `D7` / `GPIO13` |
+| `/` | Painel do irrigador e comandos de diagnóstico |
+| `/config` | Redes Wi-Fi, fuso, horário de verão e NTP |
+| `/ota` | Instruções de atualização pela porta de rede da Arduino IDE |
+| `/homeassistant` | Broker MQTT e configuração do Discovery |
+| `/prometheus` | Servidor Prometheus, porta local de métricas, intervalo e configuração para scrape |
+| `/metrics` | Métricas Prometheus na porta configurada (80 por padrão) |
+| `/prometheus.yml` | Download do exemplo de configuração do Prometheus |
+| `/api/status` | Estado atual em JSON |
+| `/historico` | Últimas 10 irrigações concluídas |
+| `/api/history` | Histórico de irrigações em JSON |
+| `/api/command` | Comandos de diagnóstico permitidos pela web |
 
-`PIN_RELE_BOMBA` está reservado em `D7` (`GPIO13`), livre dos pinos usados pelo OLED. O firmware ainda não configura nem aciona o relé. Use um estágio de acionamento adequado e defina o estado desligado durante a inicialização antes de implementar o controle da bomba.
+A porta HTTP não tem autenticação. Use o painel somente em uma rede local confiável e não publique a porta 80 na Internet. O portal de configuração usa WPA2 com a senha definida em `config.h`.
 
-O sensor XKC-Y25-PNP deve ser alimentado em **5 V regulados**. A saída PNP pode chegar à tensão de alimentação, portanto não conecte `OUT` diretamente ao ESP8266. Use divisor de 10 kΩ em série entre `OUT` e `D2`, e 20 kΩ entre `D2` e GND; com 5 V, o sinal fica em aproximadamente 3,33 V. Una o GND do sensor ao GND do ESP8266. Deixe o fio preto `M` isolado para a configuração normalmente aberta: saída alta quando detecta água. O sensor usa `LOW` como ausência de água. Não alimente o sensor em 12 V com esse divisor.
+## OTA pela Arduino IDE
 
-O firmware exibe e registra o estado do nível. Como o controle do relé ainda não existe, essa leitura **ainda não desliga uma bomba automaticamente**.
+A atualização é feita pela **porta de rede da Arduino IDE**, anunciada como `Irrigador` via mDNS/ArduinoOTA, na porta 8266 do protocolo ESP8266, sem senha OTA. Durante o envio, o OLED mostra uma barra e o percentual recebido. Não há upload de firmware pelo navegador. Mantenha o dispositivo em uma rede local confiável, pois outros dispositivos nessa rede podem tentar atualizar o firmware. A senha WPA2 do portal continua configurada por `SENHA_PORTAL`.
 
-O buzzer piezo passivo em D1/GPIO5 recebe um tom de 2,5 kHz por 180 ms, repetido a cada 5 s, enquanto a umidade estiver abaixo de `LIMITE_SECO` (50%) e a tela principal estiver ativa. Ao alternar para a tela de diagnóstico, o buzzer é silenciado; ao voltar à tela principal, o aviso recomeça se o solo continuar seco. O buzzer deve ser acionado por transistor, conforme o esquema em [`pinout.md`](pinout.md).
+A primeira gravação e a recuperação de uma falha devem ser feitas por USB. O OTA só funciona com conexão Wi-Fi e uma configuração de flash com espaço para imagem OTA. Consulte [configuracao_web.md](configuracao_web.md#ota-pela-arduino-ide).
 
-O botão FLASH (`D3`/`GPIO0`) alterna entre duas páginas: umidade e estado do solo; leitura ADC e parâmetros de calibração. O botão é ativo em nível baixo e tem debounce de 50 ms. Evite mantê-lo pressionado ao ligar ou reiniciar a placa, pois GPIO0 também seleciona o modo de inicialização do ESP8266.
+## Prometheus
 
-## Estrutura
+Em `/prometheus`, configure o endereço do servidor Prometheus, a porta local do endpoint de métricas (80 por padrão) e o intervalo de coleta. A porta do painel web permanece 80; se escolher outra porta para métricas, ela atende somente `/metrics`. A página gera o job YAML e permite baixá-lo em `/prometheus.yml`, no estilo do M5NanoC6.
 
-```text
-├── Irrigador.ino
-├── config.h
-├── SensorSolo.h / SensorSolo.cpp
-├── SensorNivelAgua.h / SensorNivelAgua.cpp
-├── Irrigador.h / Irrigador.cpp
-├── DisplayOLED.h / DisplayOLED.cpp
-├── README.md
-├── pinout.md
-└── changelog.md
-```
+O Prometheus usa coleta direta (pull): acesse `/metrics` pelo ESP8266. Salvar as preferências no irrigador não altera o arquivo nem configura remotamente o servidor Prometheus. As métricas publicadas são gauges de umidade/ADC do solo, presença de água, bomba, falha, pulsos e conexão Wi-Fi.
 
-## Roadmap
+O Prometheus precisa alcançar o endereço do ESP8266 na rede local. O intervalo configurado no dispositivo é uma sugestão para o YAML; a frequência real depende também da configuração do servidor Prometheus.
 
-- [ ] Implementar e testar o controle do relé em D7 com estado seguro durante a inicialização.
-- [ ] Implementar controle seguro de bomba com histerese.
-- [ ] Avaliar interface web e MQTT.
-- [ ] Registrar histórico de medições.
-- [ ] Documentar ensaios e resultados de calibração em hardware.
+## Home Assistant
+
+Em `/homeassistant`, informe o host e a porta do broker MQTT (1883 por padrão) e, se necessário, usuário e senha. O dispositivo publica por MQTT Discovery cinco entidades de monitoramento (umidade do solo, ADC, reservatório com estados **Cheio/Vazio**, bomba e falha do ciclo) e um botão para solicitar sincronização NTP.
+
+A integração é de monitoramento: o Home Assistant não aciona a bomba. O MQTT desta implementação não usa TLS; prefira broker e rede local confiáveis. Instale a biblioteca **PubSubClient** pelo Library Manager da Arduino IDE.
+
+## Comandos
+
+Os comandos aceitam maiúsculas ou minúsculas e estão disponíveis pela Serial (115200 baud) e UDP (porta 4210). A página inicial permite executar uma lista restrita de comandos de diagnóstico; ações administrativas ficam disponíveis pela Serial/UDP. `HISTORY` retorna as dez últimas irrigações concluídas. A data e a hora dependem de uma sincronização NTP válida.
+
+| Comando | Função |
+|---|---|
+| `HELP` | Lista comandos |
+| `STATUS` / `INFO` | Estado geral, irrigação e conectividade |
+| `SOIL` | ADC e umidade calculada |
+| `TANK` | Estado do reservatório |
+| `PUMP_STATUS` | Bomba, falha e pulsos usados no ciclo |
+| `HISTORY` | Dez últimas irrigações concluídas |
+| `IP` / `RSSI` / `NET_INFO` | Diagnóstico da rede |
+| `TIME` / `DATE` | Hora e data locais |
+| `NTP_SYNC` / `NTP_STATUS` | Sincronização e estado do relógio |
+| `SET_FUSO:-3` | Salva fuso inteiro entre −12 e +14 |
+| `DST_ON` / `DST_OFF` | Liga ou desliga o acréscimo manual de uma hora |
+| `REBOOT` | Reinicia o ESP8266 |
+| `RESET_WIFI` | Apaga redes e reinicia no portal |
+
+Detalhes, rotas e formatos estão em [configuracao_web.md](configuracao_web.md).
+
+## Calibração do solo
+
+Os valores iniciais em `config.h` são `SENSOR_SECO = 850` e `SENSOR_MOLHADO = 350`. O percentual é relativo ao sensor e substrato instalados, não uma medida universal de teor de água. Registre leituras ADC no substrato seco e após rega/drenagem; ajuste também `UMIDADE_BOMBA_LIGA` e `UMIDADE_BOMBA_DESLIGA` conforme a planta. O roteiro está em [validacao_bancada.md](validacao_bancada.md).
+
+### Faixa configurada para o lírio-da-paz
+
+| Leitura relativa | Classificação/ação |
+|---|---|
+| Abaixo de 25% | Crítico; a bomba já deve estar irrigando |
+| 25% a menos de 40% | Seco; iniciar irrigação abaixo de 40% |
+| 40% a menos de 45% | Abaixo da faixa ideal; acompanhar. Se o ciclo já começou, continuar até 70% |
+| 45% a menos de 70% | Faixa ideal de referência; durante irrigação, continuar os pulsos até 70% |
+| 70% a 80% | Úmido; bomba desligada |
+| Acima de 80% | Encharcado; não irrigar |
+
+Os limites são pontos de referência do sensor calibrado nessa montagem. Ajuste-os com medições no substrato real da planta.
 
 ## Documentação do projeto
 
-- [`pinout.md`](pinout.md): ligações e GPIO reservado para o relé.
-- [`changelog.md`](changelog.md): histórico de alterações.
+- [Configuração web, relógio, redes, comandos, OTA, Prometheus e Home Assistant](configuracao_web.md)
+- [Validação e registro de ensaios](validacao_bancada.md)
+- [Pinout](pinout.md)
+- [Esquema elétrico](esquema_eletrico.md)
+- [Histórico de alterações](changelog.md)
 
 ---
 
-Projeto experimental para monitoramento local de umidade do solo com ESP8266.
+Projeto experimental de irrigação automática local com ESP8266. O funcionamento da bomba e as proteções permanecem locais; conectividade e integrações complementam o controle, sem substituí-lo.

@@ -1,28 +1,36 @@
 # Changelog
 
-Histórico das alterações documentadas para o projeto.
+Histórico das alterações do projeto.
 
 ## Não lançado
 
+### Firmware e configuração web
+
+- Adaptada a conectividade para ESP8266 HW-364A com portal WPA2 e cadastro persistente de até cinco redes Wi-Fi.
+- Adicionados painel responsivo, API `/api/status`, comandos de diagnóstico pela web, Serial 115200 e UDP 4210.
+- Adicionado relógio NTP, configuração de fuso UTC e ajuste manual de horário de verão, persistidos em EEPROM.
+- Adicionado ArduinoOTA para atualização pela porta de rede da Arduino IDE; não há upload de firmware pelo navegador.
+- Removida a senha do ArduinoOTA; a senha WPA2 do portal de configuração permanece independente.
+- Adicionada barra de progresso OTA no OLED, com percentual durante o envio pela Arduino IDE.
+- Adaptada a configuração Prometheus ao fluxo M5NanoC6: servidor de referência, porta local configurável para `/metrics`, intervalo, API persistente e YAML de coleta direta.
+- Adicionado MQTT Discovery para Home Assistant com cinco entidades de monitoramento e um botão para solicitar sincronização NTP.
+- As integrações somente monitoram o irrigador; o controle da bomba e o intertravamento continuam locais.
+- Adicionadas telas OLED de rede/web e relógio/NTP ao ciclo de páginas do botão FLASH.
+- Adicionado histórico persistente das dez irrigações concluídas, disponível pela web, JSON e comando `HISTORY` via UDP/Serial.
+- Ajustadas as faixas para lírio-da-paz: ligar a bomba abaixo de 40%, parar em 70%, crítico abaixo de 25% e encharcado acima de 80%.
+- Ajustada a entidade do reservatório no Home Assistant para exibir `Cheio`/`Vazio`, sem classe de umidade; removida a descoberta antiga de estado molhado/seco.
+
 ### Documentação
 
-- README revisado para refletir os módulos, as conexões, a calibração e o comportamento presentes no firmware.
-- README atualizado com a pinagem reservada para o futuro relé em D7/GPIO13.
-- Pinout revisado para indicar D7 como GPIO reservado para o relé, sem acionamento implementado.
-- Botão FLASH em D3/GPIO0 passou a alternar entre a tela de umidade e a tela de diagnóstico do sensor.
-- Adicionada leitura do botão com pull-up interno e debounce não bloqueante.
-- Ciclo principal passou a atualizar as leituras periodicamente, sem o atraso de um segundo que bloqueava a leitura do botão.
-- Adicionada classe `SensorNivelAgua` para ler o XKC-Y25-PNP em D2/GPIO4.
-- OLED e serial passaram a indicar água disponível ou ausência de água no nível monitorado.
-- Serial passou a mostrar também o nível lógico bruto (`HIGH`/`LOW`) lido em D2 para diagnosticar a entrada do sensor.
-- Documentada a alimentação em 5 V e a adaptação do sinal PNP com divisor resistivo.
-- Divisor documentado com os resistores disponíveis de 10 kΩ e 20 kΩ.
-- Adicionado aviso sonoro para buzzer piezo passivo em D1/GPIO5, com tom de 2,5 kHz por 180 ms a cada 5 s quando o solo estiver abaixo de `LIMITE_SECO`.
-- Buzzer silenciado ao sair da tela principal e reativado ao retornar, caso o solo continue abaixo do limite.
-- Documentado o acionamento do buzzer passivo por transistor e a interrupção do tom quando a umidade retorna ao limite.
-- O relé da bomba continua sem acionamento implementado; o sensor ainda não desliga a bomba automaticamente.
-- Registrado que o firmware atual monitora o solo e ainda não controla uma bomba nem oferece conectividade de rede.
+- README refeito para a placa ESP8266 e as integrações deste projeto.
+- Criado `configuracao_web.md` com rotas, redes, relógio, comandos, OTA, Prometheus e Home Assistant.
+- Atualizados pinout, esquema Mermaid e roteiro de validação para a conectividade.
 
+### Validação pendente
+
+- Compilar e validar a adaptação pelo usuário na placa ESP8266 HW-364A; nenhum build foi executado nesta alteração.
+- Verificar ArduinoOTA pela IDE, scrape Prometheus, MQTT Discovery e reconexão Wi-Fi.
+- Confirmar a opção de flash/OTA do ESP8266 e registrar as medições reais da bomba e calibração no roteiro.
 ## v0.2.0
 
 ### Alterado
@@ -49,7 +57,6 @@ Histórico das alterações documentadas para o projeto.
 
 ### Planejado
 
-- Implementação e validação do acionamento do relé em D7, incluindo estado seguro durante a inicialização.
-- Intertravamento do relé para desligar a bomba quando o sensor indicar falta de água.
-- Classe de acionamento, relé apropriado e lógica de histerese.
+- Compilação e validação em bancada dos tempos de pulso/absorção e do intertravamento de água.
+- Confirmação da corrente nominal e de partida da bomba em relação à fonte de 5 V / 3 A.
 - Interface web, Telegram, MQTT e integração com Grafana.

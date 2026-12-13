@@ -15,5 +15,10 @@ class DisplayOLED
 
     void alternarPagina();
     bool telaPrincipalAtiva() const;
-    void mostrar(int leituraRaw, int percentual, const char* estado, bool aguaDisponivel);
+    void mostrarProgressoOTA(uint8_t percentual);
+    void mostrarStatusOTA(const char* mensagem);
+    void mostrar(int leituraRaw, int percentual, const char* estado, bool aguaDisponivel,
+                 bool bombaLigada, bool falhaLimiteIrrigacao, bool wifiConectado,
+                 const String& ssid, const String& ip, int rssi, const String& mqtt,
+                 const String& hora, const String& data, bool ntpValido, int fuso, bool dst);
 };
