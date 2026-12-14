@@ -5,7 +5,7 @@ Este documento descreve as ligações usadas pelo firmware atual e distingue os 
 ## Hardware
 
 - ESP8266 HW-364A com OLED integrado de 0,96 polegada.
-- Sensor capacitivo de umidade do solo com saída analógica.
+- Capacitive Soil Moisture Sensor V2.0.0, saída analógica especificada de 0 a 3 V, alimentação de 3,3 a 5 V.
 - Display SSD1306 128 × 64, endereço I²C `0x3C`.
 
 ## OLED integrado
@@ -24,11 +24,13 @@ O display está integrado à placa e usa D5 e D6 conforme a configuração atual
 
 | Sensor | ESP8266 |
 |---|---|
-| `VCC` | `3V3` |
+| `VCC` | `3V3` ou `5V` (use a mesma tensão da calibração registrada) |
 | `GND` | `GND` |
 | `AO` | `A0` |
 
-A saída analógica é a utilizada para calcular o percentual. Confira a faixa de tensão compatível com a entrada `A0` da sua placa antes de conectar o sensor.
+A sonda nova tem saída analógica especificada de 0 a 3 V. O ESP8266 integrado aceita no pino ADC do chip no máximo 1,0 V; algumas placas acrescentam um divisor na entrada identificada como `A0`, mas a faixa pode variar entre revisões. Confirme a faixa da sua HW-364A antes de ligar `AO`: se `A0` aceitar somente 0 a 1 V, use um divisor externo que limite 3 V a no máximo 1 V (por exemplo, 20 kΩ em série de `AO` a `A0` e 10 kΩ de `A0` a GND). Não conecte a saída de 0 a 3 V diretamente a uma entrada limitada a 1 V.
+
+O firmware lê `A0` com `analogRead()`. Para o sensor V2.0.0 instalado nesta montagem, os pontos registrados em `config.h` são `SENSOR_SECO = 795` e `SENSOR_MOLHADO = 340`. A leitura menor corresponde ao solo mais úmido nesta calibração. Os pontos também dependem da tensão de alimentação usada na medição; se mudar entre 3,3 V e 5 V, recalibre. Recalibre ainda se mudar a sonda, o substrato ou a posição de instalação.
 
 ### Saída digital alternativa
 
@@ -97,7 +99,7 @@ O desenho acima pressupõe uma bomba **de 5 V**. A fonte de 3 A só pode aliment
 
 ## Botão FLASH — troca de página
 
-O botão FLASH integrado é lido em `D3` (`GPIO0`) com `INPUT_PULLUP`; pressionado, o sinal fica em nível baixo. Cada toque curto avança entre quatro telas OLED: umidade/irrigação, diagnóstico do sensor, rede/web (Wi-Fi, SSID, IP, RSSI e MQTT) e relógio (hora, data, estado NTP e fuso). A leitura usa debounce de 50 ms.
+O botão FLASH integrado é lido em `D3` (`GPIO0`) com `INPUT_PULLUP`; pressionado, o sinal fica em nível baixo. Cada toque curto avança entre quatro telas OLED: umidade/irrigação, diagnóstico do sensor, rede/web (Wi-Fi, SSID, IP, RSSI e MQTT) e relógio (hora, data, estado NTP e fuso). O toque acende o display e reinicia o temporizador de 30 segundos. Após 30 segundos sem toque, o OLED apaga; uma nova pressão avança a página e o acende novamente. A leitura usa debounce de 50 ms.
 
 GPIO0 também participa da seleção do modo de boot. Não mantenha FLASH pressionado ao ligar ou reiniciar a placa; isso pode iniciar o modo de gravação em vez do firmware.
 
@@ -125,7 +127,7 @@ Não trate os demais pinos como automaticamente livres: confirme o esquema da pl
 
 ## Calibração
 
-Os parâmetros `SENSOR_SECO` e `SENSOR_MOLHADO`, atualmente `850` e `350`, estão em `config.h`. Faça medições com o sensor real e atualize esses valores para a montagem e o substrato utilizados. Consulte o [README principal](README.md#calibração-do-sensor).
+Os parâmetros `SENSOR_SECO` e `SENSOR_MOLHADO`, atualmente `795` e `340`, estão em `config.h`. Eles correspondem às leituras informadas para solo seco e molhado nesta sonda e instalação. Consulte o [README principal](README.md#calibração-do-solo).
 
 ## Rede e integrações
 

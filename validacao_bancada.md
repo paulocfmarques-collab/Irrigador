@@ -34,6 +34,8 @@ Este roteiro registra o que precisa ser conferido antes de deixar o irrigador op
 
 ## 4. Calibração do sensor de solo
 
+O sensor instalado é o **Capacitive Soil Moisture Sensor V2.0.0**. Os valores informados para esta montagem são ADC 795 no solo seco e ADC 340 no solo molhado, com a tensão de alimentação usada nessas medições. Se mudar essa tensão entre 3,3 V e 5 V, faça a calibração novamente. Antes de conectar `AO`, confirme que a entrada `A0` da placa aceita a tensão da sonda; o ADC interno do ESP8266 aceita até 1 V, então use divisor externo se a HW-364A não tiver divisor integrado suficiente. Faça a primeira leitura com a bomba desconectada.
+
 1. Instale o sensor no vaso e substrato que serão usados. Registre várias leituras ADC com o substrato seco, sem deixar a eletrônica submersa.
 2. Regue manualmente, deixe o excesso drenar e aguarde a leitura estabilizar. Registre várias leituras ADC nessa condição úmida.
 3. Atualize `SENSOR_SECO` e `SENSOR_MOLHADO` em `config.h` com os valores representativos medidos.
@@ -43,8 +45,8 @@ Este roteiro registra o que precisa ser conferido antes de deixar o irrigador op
 
 | Parâmetro | Valor configurado | Leitura/observação real |
 |---|---:|---|
-| `SENSOR_SECO` | 850 | __________________ |
-| `SENSOR_MOLHADO` | 350 | __________________ |
+| `SENSOR_SECO` | 795 | __________________ |
+| `SENSOR_MOLHADO` | 340 | __________________ |
 | Liga abaixo de (`UMIDADE_BOMBA_LIGA`) | 40% | __________________ |
 | Desliga a partir de (`UMIDADE_BOMBA_DESLIGA`) | 70% | __________________ |
 
@@ -114,7 +116,7 @@ Após cada ajuste de calibração, tempos, limite ou ligações, registre a alte
 - Salve uma porta de métricas diferente de 80, confirme que o painel continua na 80, que `/metrics` responde na porta configurada e que o YAML gerado contém o mesmo target/intervalo. Reinicie e confirme a persistência da configuração.
 - **Home Assistant:** configure o broker MQTT, confirme conexão, descoberta das seis entidades (incluindo o bot\u00e3o NTP) e atualização de estados. Desconecte o broker e confira que a irrigação local continua funcionando.
 - **Home Assistant reservatório:** confirme que a entidade mostra `Cheio` com água e `Vazio` sem água, sem usar molhado/seco.
-- **OLED:** pressione FLASH e confirme a sequencia das quatro telas: umidade, diagnostico, rede/web e relogio/NTP.
+- **OLED:** pressione FLASH e confirme a sequencia das quatro telas: umidade, diagnostico, rede/web e relogio/NTP. Aguarde 30 s sem tocar e confirme que apaga; pressione FLASH e confirme que acende e reinicia o periodo de 30 s.
 - **Historico:** conclua uma irrigacao e confira data/hora/umidade em /historico, /api/history e no comando HISTORY via UDP; reinicie o ESP e confirme que a entrada persiste.
 
 **OTA:** ☐ aprovado ☐ reprovado — **Prometheus:** ☐ aprovado ☐ reprovado — **Home Assistant:** ☐ aprovado ☐ reprovado

@@ -7,6 +7,10 @@ class DisplayOLED
   private:
     Adafruit_SSD1306 display;
     uint8_t paginaAtual;
+    bool displayLigado;
+    uint32_t instanteUltimaAtividade;
+
+    void ligarTemporariamente();
 
   public:
     DisplayOLED();
@@ -15,6 +19,7 @@ class DisplayOLED
 
     void alternarPagina();
     bool telaPrincipalAtiva() const;
+    bool atualizarTemporizador();
     void mostrarProgressoOTA(uint8_t percentual);
     void mostrarStatusOTA(const char* mensagem);
     void mostrar(int leituraRaw, int percentual, const char* estado, bool aguaDisponivel,

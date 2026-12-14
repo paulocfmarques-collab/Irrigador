@@ -282,6 +282,9 @@ void loop()
         atualizarTela = true;
     }
 
+    if (oled.atualizarTemporizador())
+        atualizarTela = true;
+
     const uint32_t agora = millis();
     if (primeiraLeitura || (agora - ultimaLeitura) >= Config::TEMPO_LEITURA_MS)
     {

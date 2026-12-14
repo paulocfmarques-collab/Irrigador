@@ -5,7 +5,8 @@
 #include <Wire.h>
 
 DisplayOLED::DisplayOLED()
-    : display(Config::OLED_WIDTH, Config::OLED_HEIGHT, &Wire, -1), paginaAtual(0)
+    : display(Config::OLED_WIDTH, Config::OLED_HEIGHT, &Wire, -1), paginaAtual(0),
+      displayLigado(false), instanteUltimaAtividade(0)
 {
 }
 
@@ -20,13 +21,26 @@ bool DisplayOLED::iniciar()
 
     display.clearDisplay();
     display.display();
+    displayLigado = true;
+    instanteUltimaAtividade = millis();
 
     return true;
+}
+
+void DisplayOLED::ligarTemporariamente()
+{
+    if (!displayLigado)
+    {
+        display.ssd1306_command(SSD1306_DISPLAYON);
+        displayLigado = true;
+    }
+    instanteUltimaAtividade = millis();
 }
 
 void DisplayOLED::alternarPagina()
 {
     paginaAtual = (paginaAtual + 1) % 4;
+    ligarTemporariamente();
 }
 
 bool DisplayOLED::telaPrincipalAtiva() const
@@ -34,8 +48,20 @@ bool DisplayOLED::telaPrincipalAtiva() const
     return paginaAtual == 0;
 }
 
+bool DisplayOLED::atualizarTemporizador()
+{
+    if (displayLigado && (millis() - instanteUltimaAtividade) >= Config::TEMPO_TELA_LIGADA_MS)
+    {
+        display.ssd1306_command(SSD1306_DISPLAYOFF);
+        displayLigado = false;
+        return true;
+    }
+    return false;
+}
+
 void DisplayOLED::mostrarProgressoOTA(uint8_t percentual)
 {
+    ligarTemporariamente();
     if (percentual > 100)
         percentual = 100;
 
@@ -57,6 +83,7 @@ void DisplayOLED::mostrarProgressoOTA(uint8_t percentual)
 
 void DisplayOLED::mostrarStatusOTA(const char* mensagem)
 {
+    ligarTemporariamente();
     display.clearDisplay();
     display.setTextColor(SSD1306_WHITE);
     display.setTextSize(1);
@@ -73,6 +100,9 @@ void DisplayOLED::mostrar(int leituraRaw, int percentual, const char* estado, bo
                           const String& ssid, const String& ip, int rssi, const String& mqtt,
                           const String& hora, const String& data, bool ntpValido, int fuso, bool dst)
 {
+    if (!displayLigado)
+        return;
+
     display.clearDisplay();
 
     display.setTextColor(SSD1306_WHITE);

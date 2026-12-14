@@ -34,8 +34,8 @@ constexpr uint8_t OLED_SDA = 14; // D5
 constexpr uint8_t OLED_SCL = 12; // D6
 
 // Calibração inicial
-constexpr int SENSOR_SECO = 850;
-constexpr int SENSOR_MOLHADO = 350;
+constexpr int SENSOR_SECO = 795;    // ADC medido com o solo seco
+constexpr int SENSOR_MOLHADO = 340; // ADC medido com o solo molhado
 
 // Limites
 constexpr int LIMITE_MUITO_SECO = 25;
@@ -49,6 +49,7 @@ constexpr int UMIDADE_BOMBA_DESLIGA = LIMITE_IDEAL;
 // Sistema
 constexpr uint32_t TEMPO_LEITURA_MS = 1000;
 constexpr uint32_t DEBOUNCE_BOTAO_MS = 50;
+constexpr uint32_t TEMPO_TELA_LIGADA_MS = 30000;
 constexpr uint32_t TEMPO_BEEP_MS = 180;
 constexpr uint32_t INTERVALO_BEEP_MS = 5000;
 constexpr unsigned int FREQUENCIA_BUZZER_HZ = 2500;

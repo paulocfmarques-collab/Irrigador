@@ -24,7 +24,7 @@ Firmware Arduino para a placa ESP8266 HW-364A com OLED integrado, sensor capacit
 - Interrompe a bomba imediatamente quando o sensor indica falta de água no reservatório.
 - Limita o ciclo a 12 pulsos; o limite gera falha no OLED e na serial e bloqueia novo ciclo até reiniciar após inspeção.
 - Emite tons diferentes para solo seco e reservatório vazio; o buzzer fica silencioso fora da tela principal.
-- O botão FLASH percorre quatro telas OLED: umidade, diagnóstico, rede/web e relógio/NTP.
+- O botão FLASH percorre quatro telas OLED e mantém o display ligado por 30 segundos após cada toque; depois, ele apaga até o próximo toque.
 - Mantém no ESP as 10 irrigações concluídas mais recentes, com data, hora e umidade.
 - Oferece painel web com estado do solo, reservatório, bomba, rede, relógio e comandos de diagnóstico.
 - Configura até cinco redes Wi-Fi, fuso horário e horário de verão pelo navegador.
@@ -43,6 +43,8 @@ Firmware Arduino para a placa ESP8266 HW-364A com OLED integrado, sensor capacit
 | Sensor XKC-Y25-PNP `OUT`, após divisor | `D2` / `GPIO4` |
 | Buzzer passivo, via transistor | `D1` / `GPIO5` |
 | Entrada `IN` do relé, disparo H | `D7` / `GPIO13` |
+
+O sensor atual é o **Capacitive Soil Moisture Sensor V2.0.0**, com saída analógica especificada de 0–3 V. Os pontos de calibração registrados são ADC 795 para solo 100% seco e ADC 340 para solo 100% molhado. A porcentagem é relativa ao sensor e ao substrato; os pontos 795/340 são válidos para a tensão de alimentação usada quando foram medidos. Se mudar a alimentação entre 3,3 V e 5 V, repita a calibração. Confira a faixa máxima aceita pelo A0 da sua revisão da HW-364A antes de ligar `AO`; o pino ADC do ESP8266 sozinho suporta até 1 V, embora algumas placas tenham divisor integrado. Se a entrada da sua placa for limitada a 1 V, use o divisor descrito em [pinout.md](pinout.md#sensor-de-umidade).
 
 O XKC-Y25-PNP usa alimentação regulada de 5 V. A saída PNP passa pelo divisor resistivo de 10 kΩ em série e 20 kΩ entre D2 e GND. O buzzer não é acionado diretamente pelo GPIO. A placa e o módulo de relé usam a fonte externa de 5 V / 3 A descrita nos esquemas; a corrente de partida da bomba precisa caber na capacidade da fonte, do relé e dos fios.
 
@@ -141,7 +143,7 @@ Detalhes, rotas e formatos estão em [configuracao_web.md](configuracao_web.md).
 
 ## Calibração do solo
 
-Os valores iniciais em `config.h` são `SENSOR_SECO = 850` e `SENSOR_MOLHADO = 350`. O percentual é relativo ao sensor e substrato instalados, não uma medida universal de teor de água. Registre leituras ADC no substrato seco e após rega/drenagem; ajuste também `UMIDADE_BOMBA_LIGA` e `UMIDADE_BOMBA_DESLIGA` conforme a planta. O roteiro está em [validacao_bancada.md](validacao_bancada.md).
+Em `config.h`, `SENSOR_SECO = 795` e `SENSOR_MOLHADO = 340` são os pontos medidos para esta sonda. O percentual é relativo ao sensor e substrato instalados, não uma medida universal de teor de água. Registre novas leituras se mudar a sonda, o substrato ou sua posição; ajuste também `UMIDADE_BOMBA_LIGA` e `UMIDADE_BOMBA_DESLIGA` conforme a planta. O roteiro está em [validacao_bancada.md](validacao_bancada.md).
 
 ### Faixa configurada para o lírio-da-paz
 

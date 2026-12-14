@@ -29,7 +29,7 @@ O positivo vai ao pino `5V` do ESP8266, ao borne `DC+` do relé e ao `VCC` do XK
 
 ## Sensores e sinal do relé
 
-O sensor analógico de solo usa `A0`; o OLED integrado comunica-se por I²C em `D5`/`D6`; o XKC fornece o sinal de presença de água em `D2`; e `D7` controla a entrada `IN` do relé. O resistor de 20 kΩ do divisor do sensor de nível permanece entre `D2` e GND para manter o sinal baixo quando o sensor estiver desconectado.
+O **Capacitive Soil Moisture Sensor V2.0.0** aceita alimentação de 3,3 a 5 V; conecte `GND` ao terra comum. Sua saída analógica especificada de 0 a 3 V vai a `A0` somente se a faixa de entrada da revisão da HW-364A permitir. O ADC do ESP8266 sem divisor suporta até 1 V; se esse for o limite de `A0`, use divisor externo de 20 kΩ em série e 10 kΩ para GND. A calibração registrada é 795 (seco) e 340 (molhado), válida para a tensão usada na medição. O OLED integrado comunica-se por I²C em `D5`/`D6`; o XKC fornece o sinal de presença de água em `D2`; e `D7` controla a entrada `IN` do relé. O resistor de 20 kΩ do divisor do sensor de nível permanece entre `D2` e GND para manter o sinal baixo quando o sensor estiver desconectado.
 
 ```mermaid
 flowchart TB

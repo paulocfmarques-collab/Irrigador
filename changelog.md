@@ -16,9 +16,11 @@ Histórico das alterações do projeto.
 - Adicionado MQTT Discovery para Home Assistant com cinco entidades de monitoramento e um botão para solicitar sincronização NTP.
 - As integrações somente monitoram o irrigador; o controle da bomba e o intertravamento continuam locais.
 - Adicionadas telas OLED de rede/web e relógio/NTP ao ciclo de páginas do botão FLASH.
+- Adicionado desligamento automático do OLED após 30 s; o botão FLASH acende a tela e reinicia o temporizador.
 - Adicionado histórico persistente das dez irrigações concluídas, disponível pela web, JSON e comando `HISTORY` via UDP/Serial.
 - Ajustadas as faixas para lírio-da-paz: ligar a bomba abaixo de 40%, parar em 70%, crítico abaixo de 25% e encharcado acima de 80%.
 - Ajustada a entidade do reservatório no Home Assistant para exibir `Cheio`/`Vazio`, sem classe de umidade; removida a descoberta antiga de estado molhado/seco.
+- Identificado o sensor como Capacitive Soil Moisture Sensor V2.0.0 e atualizada a calibração: ADC 795 para seco e 340 para molhado; documentada a faixa de entrada de `A0`.
 
 ### Documentação
 
