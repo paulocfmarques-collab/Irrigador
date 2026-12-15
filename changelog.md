@@ -17,6 +17,7 @@ Histórico das alterações do projeto.
 - As integrações somente monitoram o irrigador; o controle da bomba e o intertravamento continuam locais.
 - Adicionadas telas OLED de rede/web e relógio/NTP ao ciclo de páginas do botão FLASH.
 - Adicionado desligamento automático do OLED após 30 s; o botão FLASH acende a tela e reinicia o temporizador.
+- Ajustado o primeiro toque após o descanso para manter a página atual ao acender o OLED.
 - Adicionado histórico persistente das dez irrigações concluídas, disponível pela web, JSON e comando `HISTORY` via UDP/Serial.
 - Ajustadas as faixas para lírio-da-paz: ligar a bomba abaixo de 40%, parar em 70%, crítico abaixo de 25% e encharcado acima de 80%.
 - Ajustada a entidade do reservatório no Home Assistant para exibir `Cheio`/`Vazio`, sem classe de umidade; removida a descoberta antiga de estado molhado/seco.

@@ -39,6 +39,12 @@ void DisplayOLED::ligarTemporariamente()
 
 void DisplayOLED::alternarPagina()
 {
+    if (!displayLigado)
+    {
+        ligarTemporariamente();
+        return;
+    }
+
     paginaAtual = (paginaAtual + 1) % 4;
     ligarTemporariamente();
 }

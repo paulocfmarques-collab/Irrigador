@@ -99,7 +99,7 @@ O desenho acima pressupõe uma bomba **de 5 V**. A fonte de 3 A só pode aliment
 
 ## Botão FLASH — troca de página
 
-O botão FLASH integrado é lido em `D3` (`GPIO0`) com `INPUT_PULLUP`; pressionado, o sinal fica em nível baixo. Cada toque curto avança entre quatro telas OLED: umidade/irrigação, diagnóstico do sensor, rede/web (Wi-Fi, SSID, IP, RSSI e MQTT) e relógio (hora, data, estado NTP e fuso). O toque acende o display e reinicia o temporizador de 30 segundos. Após 30 segundos sem toque, o OLED apaga; uma nova pressão avança a página e o acende novamente. A leitura usa debounce de 50 ms.
+O botão FLASH integrado é lido em `D3` (`GPIO0`) com `INPUT_PULLUP`, em nível baixo quando pressionado. Após 30 segundos sem toque, o OLED apaga. O primeiro toque acende a página atual por 30 segundos. Os toques seguintes avançam entre umidade/irrigação, diagnóstico do sensor, rede/web e relógio/NTP, renovando o temporizador. A leitura usa debounce de 50 ms.
 
 GPIO0 também participa da seleção do modo de boot. Não mantenha FLASH pressionado ao ligar ou reiniciar a placa; isso pode iniciar o modo de gravação em vez do firmware.
 

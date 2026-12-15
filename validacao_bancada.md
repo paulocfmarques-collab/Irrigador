@@ -116,7 +116,7 @@ Após cada ajuste de calibração, tempos, limite ou ligações, registre a alte
 - Salve uma porta de métricas diferente de 80, confirme que o painel continua na 80, que `/metrics` responde na porta configurada e que o YAML gerado contém o mesmo target/intervalo. Reinicie e confirme a persistência da configuração.
 - **Home Assistant:** configure o broker MQTT, confirme conexão, descoberta das seis entidades (incluindo o bot\u00e3o NTP) e atualização de estados. Desconecte o broker e confira que a irrigação local continua funcionando.
 - **Home Assistant reservatório:** confirme que a entidade mostra `Cheio` com água e `Vazio` sem água, sem usar molhado/seco.
-- **OLED:** pressione FLASH e confirme a sequencia das quatro telas: umidade, diagnostico, rede/web e relogio/NTP. Aguarde 30 s sem tocar e confirme que apaga; pressione FLASH e confirme que acende e reinicia o periodo de 30 s.
+- **OLED:** confirme a sequência das quatro telas com FLASH. Após 30 s sem toque, confirme que apaga. Pressione FLASH e confira que a mesma página acende por 30 s. O toque seguinte deve avançar a página e renovar o tempo.
 - **Historico:** conclua uma irrigacao e confira data/hora/umidade em /historico, /api/history e no comando HISTORY via UDP; reinicie o ESP e confirme que a entrada persiste.
 
 **OTA:** ☐ aprovado ☐ reprovado — **Prometheus:** ☐ aprovado ☐ reprovado — **Home Assistant:** ☐ aprovado ☐ reprovado

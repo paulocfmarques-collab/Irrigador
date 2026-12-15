@@ -24,7 +24,7 @@ Firmware Arduino para a placa ESP8266 HW-364A com OLED integrado, sensor capacit
 - Interrompe a bomba imediatamente quando o sensor indica falta de água no reservatório.
 - Limita o ciclo a 12 pulsos; o limite gera falha no OLED e na serial e bloqueia novo ciclo até reiniciar após inspeção.
 - Emite tons diferentes para solo seco e reservatório vazio; o buzzer fica silencioso fora da tela principal.
-- O botão FLASH percorre quatro telas OLED e mantém o display ligado por 30 segundos após cada toque; depois, ele apaga até o próximo toque.
+- O OLED apaga após 30 segundos. O primeiro toque no FLASH acorda a página atual por mais 30 segundos. Com o display ligado, os toques seguintes percorrem as quatro telas e renovam o tempo.
 - Mantém no ESP as 10 irrigações concluídas mais recentes, com data, hora e umidade.
 - Oferece painel web com estado do solo, reservatório, bomba, rede, relógio e comandos de diagnóstico.
 - Configura até cinco redes Wi-Fi, fuso horário e horário de verão pelo navegador.
