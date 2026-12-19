@@ -44,7 +44,7 @@ Firmware Arduino para a placa ESP8266 HW-364A com OLED integrado, sensor capacit
 | Buzzer passivo, via transistor | `D1` / `GPIO5` |
 | Entrada `IN` do relé, disparo H | `D7` / `GPIO13` |
 
-O sensor atual é o **Capacitive Soil Moisture Sensor V2.0.0**, com saída analógica especificada de 0–3 V. Os pontos de calibração registrados são ADC 795 para solo 100% seco e ADC 340 para solo 100% molhado. A porcentagem é relativa ao sensor e ao substrato; os pontos 795/340 são válidos para a tensão de alimentação usada quando foram medidos. Se mudar a alimentação entre 3,3 V e 5 V, repita a calibração. Confira a faixa máxima aceita pelo A0 da sua revisão da HW-364A antes de ligar `AO`; o pino ADC do ESP8266 sozinho suporta até 1 V, embora algumas placas tenham divisor integrado. Se a entrada da sua placa for limitada a 1 V, use o divisor descrito em [pinout.md](pinout.md#sensor-de-umidade).
+O sensor atual é o **Capacitive Soil Moisture Sensor V2.0.0**, com saída analógica especificada de 0–3 V. Os pontos de calibração registrados são ADC 783 para solo 100% seco e ADC 323 para solo 100% molhado. A porcentagem é relativa ao sensor e ao substrato; os pontos 783/323 são válidos para a tensão de alimentação usada quando foram medidos. Se mudar a alimentação entre 3,3 V e 5 V, repita a calibração. Confira a faixa máxima aceita pelo A0 da sua revisão da HW-364A antes de ligar `AO`; o pino ADC do ESP8266 sozinho suporta até 1 V, embora algumas placas tenham divisor integrado. Se a entrada da sua placa for limitada a 1 V, use o divisor descrito em [pinout.md](pinout.md#sensor-de-umidade).
 
 O XKC-Y25-PNP usa alimentação regulada de 5 V. A saída PNP passa pelo divisor resistivo de 10 kΩ em série e 20 kΩ entre D2 e GND. O buzzer não é acionado diretamente pelo GPIO. A placa e o módulo de relé usam a fonte externa de 5 V / 3 A descrita nos esquemas; a corrente de partida da bomba precisa caber na capacidade da fonte, do relé e dos fios.
 
@@ -93,6 +93,7 @@ A página `/config` permite ajustar o fuso inteiro entre UTC−12 e UTC+14, ativ
 | `/metrics` | Métricas Prometheus na porta configurada (80 por padrão) |
 | `/prometheus.yml` | Download do exemplo de configuração do Prometheus |
 | `/api/status` | Estado atual em JSON |
+| `/api/stats` | Estatísticas persistentes em JSON para Grafana |
 | `/historico` | Últimas 10 irrigações concluídas |
 | `/api/history` | Histórico de irrigações em JSON |
 | `/api/command` | Comandos de diagnóstico permitidos pela web |
@@ -109,9 +110,9 @@ A primeira gravação e a recuperação de uma falha devem ser feitas por USB. O
 
 Em `/prometheus`, configure o endereço do servidor Prometheus, a porta local do endpoint de métricas (80 por padrão) e o intervalo de coleta. A porta do painel web permanece 80; se escolher outra porta para métricas, ela atende somente `/metrics`. A página gera o job YAML e permite baixá-lo em `/prometheus.yml`, no estilo do M5NanoC6.
 
-O Prometheus usa coleta direta (pull): acesse `/metrics` pelo ESP8266. Salvar as preferências no irrigador não altera o arquivo nem configura remotamente o servidor Prometheus. As métricas publicadas são gauges de umidade/ADC do solo, presença de água, bomba, falha, pulsos e conexão Wi-Fi.
+O Prometheus usa coleta direta (pull): acesse `/metrics` pelo ESP8266. Salvar as preferências no irrigador não altera o arquivo nem configura remotamente o servidor Prometheus. O endpoint publica leituras do solo, estado dos dispositivos e integrações, RSSI, uptime, setpoints e tempos configurados, além das estatísticas persistentes de irrigação.
 
-O Prometheus precisa alcançar o endereço do ESP8266 na rede local. O intervalo configurado no dispositivo é uma sugestão para o YAML; a frequência real depende também da configuração do servidor Prometheus.
+A rota `/api/stats` fornece JSON para integrar ao Grafana com um datasource compatível com APIs HTTP/JSON. O dashboard Grafana pronto para importar, usando Prometheus, está em [grafana-dashboard-irrigador.json](grafana-dashboard-irrigador.json). O Prometheus precisa alcançar o endereço do ESP8266 na rede local. O intervalo configurado no dispositivo é uma sugestão para o YAML; a frequência real depende também da configuração do servidor Prometheus.
 
 ## Home Assistant
 
@@ -127,6 +128,8 @@ Os comandos aceitam maiúsculas ou minúsculas e estão disponíveis pela Serial
 |---|---|
 | `HELP` | Lista comandos |
 | `STATUS` / `INFO` | Estado geral, irrigação e conectividade |
+| `STATS` | Estatísticas acumuladas em JSON |
+| `RESET_STATS` | Zera estatísticas. Aceito somente por UDP na porta 4210 |
 | `SOIL` | ADC e umidade calculada |
 | `TANK` | Estado do reservatório |
 | `PUMP_STATUS` | Bomba, falha e pulsos usados no ciclo |
@@ -143,7 +146,7 @@ Detalhes, rotas e formatos estão em [configuracao_web.md](configuracao_web.md).
 
 ## Calibração do solo
 
-Em `config.h`, `SENSOR_SECO = 795` e `SENSOR_MOLHADO = 340` são os pontos medidos para esta sonda. O percentual é relativo ao sensor e substrato instalados, não uma medida universal de teor de água. Registre novas leituras se mudar a sonda, o substrato ou sua posição; ajuste também `UMIDADE_BOMBA_LIGA` e `UMIDADE_BOMBA_DESLIGA` conforme a planta. O roteiro está em [validacao_bancada.md](validacao_bancada.md).
+Em `config.h`, `SENSOR_SECO = 783` e `SENSOR_MOLHADO = 323` são os pontos medidos para esta sonda. O percentual é relativo ao sensor e substrato instalados, não uma medida universal de teor de água. Registre novas leituras se mudar a sonda, o substrato ou sua posição; ajuste também `UMIDADE_BOMBA_LIGA` e `UMIDADE_BOMBA_DESLIGA` conforme a planta. O roteiro está em [validacao_bancada.md](validacao_bancada.md).
 
 ### Faixa configurada para o lírio-da-paz
 

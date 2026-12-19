@@ -30,7 +30,7 @@ O display está integrado à placa e usa D5 e D6 conforme a configuração atual
 
 A sonda nova tem saída analógica especificada de 0 a 3 V. O ESP8266 integrado aceita no pino ADC do chip no máximo 1,0 V; algumas placas acrescentam um divisor na entrada identificada como `A0`, mas a faixa pode variar entre revisões. Confirme a faixa da sua HW-364A antes de ligar `AO`: se `A0` aceitar somente 0 a 1 V, use um divisor externo que limite 3 V a no máximo 1 V (por exemplo, 20 kΩ em série de `AO` a `A0` e 10 kΩ de `A0` a GND). Não conecte a saída de 0 a 3 V diretamente a uma entrada limitada a 1 V.
 
-O firmware lê `A0` com `analogRead()`. Para o sensor V2.0.0 instalado nesta montagem, os pontos registrados em `config.h` são `SENSOR_SECO = 795` e `SENSOR_MOLHADO = 340`. A leitura menor corresponde ao solo mais úmido nesta calibração. Os pontos também dependem da tensão de alimentação usada na medição; se mudar entre 3,3 V e 5 V, recalibre. Recalibre ainda se mudar a sonda, o substrato ou a posição de instalação.
+O firmware lê `A0` com `analogRead()`. Para o sensor V2.0.0 instalado nesta montagem, os pontos registrados em `config.h` são `SENSOR_SECO = 783` e `SENSOR_MOLHADO = 323`. A leitura menor corresponde ao solo mais úmido nesta calibração. Os pontos também dependem da tensão de alimentação usada na medição; se mudar entre 3,3 V e 5 V, recalibre. Recalibre ainda se mudar a sonda, o substrato ou a posição de instalação.
 
 ### Saída digital alternativa
 
@@ -127,7 +127,7 @@ Não trate os demais pinos como automaticamente livres: confirme o esquema da pl
 
 ## Calibração
 
-Os parâmetros `SENSOR_SECO` e `SENSOR_MOLHADO`, atualmente `795` e `340`, estão em `config.h`. Eles correspondem às leituras informadas para solo seco e molhado nesta sonda e instalação. Consulte o [README principal](README.md#calibração-do-solo).
+Os parâmetros `SENSOR_SECO` e `SENSOR_MOLHADO`, atualmente `783` e `323`, estão em `config.h`. Eles correspondem às leituras informadas para solo seco e molhado nesta sonda e instalação. Consulte o [README principal](README.md#calibração-do-solo).
 
 ## Rede e integrações
 

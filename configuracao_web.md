@@ -31,6 +31,7 @@ O painel apresenta hora, data e estado NTP. O relógio não tem bateria RTC: ap�
 |---|---|---|
 | GET | `/` | Painel de umidade, bomba, reservatório, rede, relógio e MQTT |
 | GET | `/api/status` | Estado atual em JSON |
+| GET | `/api/stats` | Estatísticas acumuladas em JSON para Grafana |
 | GET | `/historico` | Últimas 10 irrigações concluídas |
 | GET | `/api/history` | Histórico em JSON para consulta/integração |
 | POST | `/api/command` | Executa comandos de diagnóstico permitidos pela web, incluindo `HISTORY` |
@@ -65,6 +66,8 @@ O painel atualiza `/api/status` a cada tres segundos. Ele nao tem botao para lig
 | `SOIL` | Leitura ADC e umidade estimada |
 | `TANK` | Estado lógico do sensor do reservatório |
 | `PUMP_STATUS` | Estado, quantidade de pulsos e falha travada |
+| `STATS` | Estatísticas acumuladas em JSON |
+| `RESET_STATS` | Zera estatísticas persistentes. Aceito exclusivamente por UDP |
 | `HISTORY` | Dez últimas irrigações concluídas, com data, hora e umidade |
 | `IP`, `RSSI`, `NET_INFO` | Endereço, sinal e dados da rede |
 | `TIME`, `DATE` | Hora e data locais |
@@ -76,6 +79,7 @@ O painel atualiza `/api/status` a cada tres segundos. Ele nao tem botao para lig
 
 Os comandos de leitura também estão acessíveis pela caixa de diagnóstico do painel. A web não executa comandos arbitrários recebidos do navegador.
 
+`RESET_STATS` só zera as estatísticas quando recebido pela porta UDP 4210. Envie o comando e aguarde `Estatisticas zeradas.`. Pela Serial e pelo HTTP ele não executa a zeragem. Os dados ficam gravados na EEPROM, sobrevivem a reinicializações e não apagam o histórico das dez irrigações.
 ## OTA pela Arduino IDE
 
 O firmware habilita ArduinoOTA quando conectado ao Wi-Fi. O hostname anunciado é `Irrigador`; selecione a porta de rede em **Ferramentas > Porta** na Arduino IDE e use **Carregar**. O OTA não solicita senha. Durante a transferência, o OLED exibe uma barra de progresso e o percentual recebido; a tela normal e o buzzer ficam suspensos até o fim ou erro da atualização.
@@ -90,6 +94,34 @@ O ESP8266 mantém em EEPROM as dez irrigações concluídas mais recentes. Um re
 
 O padrão do firmware inicia a bomba abaixo de 40% e encerra o ciclo ao atingir 70%. A classificação indica crítico abaixo de 25%, seco de 25% a menos de 40%, abaixo do ideal de 40% a menos de 45%, ideal de 45% a menos de 70%, úmido de 70% a 80% e encharcado acima de 80%. Esses valores são relativos à calibração do sensor e ao substrato; valide a resposta com a planta e a montagem reais.
 
+## Estatísticas e Grafana
+
+O dashboard `grafana-dashboard-irrigador.json` pode ser importado pelo Grafana após configurar a fonte de dados Prometheus. Ele exibe os seis contadores persistentes descritos abaixo.
+
+`GET /api/stats` retorna um objeto JSON plano para consulta com o datasource Infinity do Grafana. Configure uma consulta JSON por URL para `http://IP_DO_IRRIGADOR/api/stats`. O servidor Grafana precisa alcançar o ESP8266 pela rede. A documentação do [Infinity datasource](https://grafana.com/docs/plugins/yesoreyeram-infinity-datasource/latest/data-formats/json/) explica consultas a APIs JSON por URL.
+
+| Campo JSON | Significado |
+|---|---|
+| `cycles_started` | Ciclos iniciados desde o último reset |
+| `cycles_completed` | Ciclos concluídos após pelo menos um pulso |
+| `pump_activations` | Acionamentos da bomba |
+| `pump_runtime_seconds` | Tempo acumulado de funcionamento da bomba |
+| `reservoir_empty_events` | Transições detectadas para reservatório vazio |
+| `irrigation_limit_faults` | Falhas por atingir o limite de pulsos |
+
+Exemplo de resposta:
+
+```json
+{
+  "cycles_started": 3,
+  "cycles_completed": 3,
+  "pump_activations": 5,
+  "pump_runtime_seconds": 25.012,
+  "reservoir_empty_events": 1,
+  "irrigation_limit_faults": 0
+}
+```
+O mesmo conjunto aparece em `/metrics` como gauges `irrigador_cycles_started`, `irrigador_cycles_completed`, `irrigador_pump_activations`, `irrigador_pump_runtime_seconds`, `irrigador_reservoir_empty_events` e `irrigador_irrigation_limit_faults`. São gauges porque `RESET_STATS` pode reduzir seus valores. O comando UDP zera o bloco de estatísticas persistente sem apagar o histórico das dez irrigações.
 ## Prometheus no estilo M5NanoC6
 
 A página `/prometheus` configura o endereço do servidor Prometheus, a porta do endpoint `/metrics` no ESP8266 e o intervalo (5 a 3600 s). As preferências persistem no ESP8266. A porta 80 permanece com o painel, API e configuração; se a porta de métricas for diferente de 80, ela atende somente `/metrics`. A porta 8266 é reservada ao ArduinoOTA. O endpoint pode ser habilitado ou desabilitado sem alterar a configuração do servidor Prometheus.
@@ -109,6 +141,21 @@ O endpoint publica gauges para:
 | `irrigador_irrigation_fault` | 1 se o limite do ciclo foi atingido |
 | `irrigador_pump_pulses` | Pulsos usados no ciclo atual |
 | `irrigador_wifi_connected` | 1 se o Wi-Fi está conectado |
+| `irrigador_wifi_rssi_dbm` | Intensidade do sinal Wi-Fi em dBm; 0 se desconectado |
+| `irrigador_ntp_synced` | 1 se o relógio está sincronizado |
+| `irrigador_mqtt_connected` | 1 se o broker MQTT está conectado |
+| `irrigador_uptime_seconds` | Tempo desde a inicialização do ESP |
+| `irrigador_moisture_start_threshold_percent` | Setpoint de umidade para iniciar irrigação |
+| `irrigador_moisture_stop_threshold_percent` | Setpoint de umidade para encerrar irrigação |
+| `irrigador_pump_pulse_duration_seconds` | Duração configurada do pulso da bomba |
+| `irrigador_pump_pause_duration_seconds` | Pausa configurada entre pulsos |
+| `irrigador_pump_cycle_pulse_limit` | Limite de pulsos por ciclo |
+| `irrigador_cycles_started` | Ciclos iniciados desde o reset das estatísticas |
+| `irrigador_cycles_completed` | Ciclos concluídos após ao menos um pulso |
+| `irrigador_pump_activations` | Acionamentos da bomba desde o reset |
+| `irrigador_pump_runtime_seconds` | Segundos acumulados de bomba ligada |
+| `irrigador_reservoir_empty_events` | Transições detectadas para reservatório vazio |
+| `irrigador_irrigation_limit_faults` | Falhas pelo limite de pulsos |
 
 Baixe `/prometheus.yml` e use a configuração no servidor. Exemplo:
 

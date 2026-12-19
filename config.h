@@ -34,8 +34,8 @@ constexpr uint8_t OLED_SDA = 14; // D5
 constexpr uint8_t OLED_SCL = 12; // D6
 
 // Calibração inicial
-constexpr int SENSOR_SECO = 795;    // ADC medido com o solo seco
-constexpr int SENSOR_MOLHADO = 340; // ADC medido com o solo molhado
+constexpr int SENSOR_SECO = 783;    // ADC medido com o solo seco (0% de umidade)
+constexpr int SENSOR_MOLHADO = 323; // ADC medido com o solo molhado (100% de umidade)
 
 // Limites
 constexpr int LIMITE_MUITO_SECO = 25;

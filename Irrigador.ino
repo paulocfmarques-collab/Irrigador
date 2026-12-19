@@ -6,6 +6,7 @@
 #include "IrrigadorSettings.h"
 #include "HistoricoIrrigacao.h"
 #include "PrometheusSettings.h"
+#include "EstatisticasIrrigacao.h"
 #include "HomeAssistantIrrigador.h"
 #include "IrrigadorWeb.h"
 
@@ -16,8 +17,9 @@ DisplayOLED oled;
 IrrigadorSettings armazenamento;
 HistoricoIrrigacao historico;
 PrometheusSettings prometheusSettings;
+EstatisticasIrrigacao estatisticas;
 HomeAssistantIrrigador homeAssistant(armazenamento);
-IrrigadorWeb web(armazenamento, homeAssistant, historico, prometheusSettings, oled);
+IrrigadorWeb web(armazenamento, homeAssistant, historico, prometheusSettings, estatisticas, oled);
 bool otaEmAndamento = false;
 
 bool botaoAnterior = HIGH;
@@ -56,6 +58,10 @@ void definirBomba(bool ligar, const char* mensagem)
         return;
 
     bombaLigada = ligar;
+    if (bombaLigada)
+        web.estatisticasIrrigacao().registrarBombaLigada();
+    else
+        web.estatisticasIrrigacao().registrarBombaDesligada();
     digitalWrite(Config::PIN_RELE_BOMBA,
                  bombaLigada ? Config::RELE_BOMBA_LIGADO : Config::RELE_BOMBA_DESLIGADO);
     Serial.println(mensagem);
@@ -79,6 +85,7 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         cicloIrrigacaoSolicitado = true;
         pulsosBombaNoCiclo = 0;
         faseBomba = FaseBomba::INATIVA;
+        web.estatisticasIrrigacao().registrarCicloIniciado();
         Serial.println("Ciclo de irrigacao iniciado");
     }
 
@@ -90,6 +97,7 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         Serial.println("Ciclo de irrigacao concluido");
         if (pulsosBombaNoCiclo > 0)
         {
+            web.estatisticasIrrigacao().registrarCicloConcluido();
             if (web.registrarIrrigacao(static_cast<uint8_t>(umidade)))
                 Serial.println("Irrigacao registrada no historico persistente");
             else
@@ -114,6 +122,7 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         {
             cicloIrrigacaoSolicitado = false;
             falhaLimiteIrrigacao = true;
+            web.estatisticasIrrigacao().registrarFalhaLimite();
             faseBomba = FaseBomba::FALHA_LIMITE;
             definirBomba(false, "Bomba DESLIGADA - limite de pulsos atingido");
             Serial.println("FALHA: limite de pulsos por ciclo; verifique sensor, bomba e irrigacao. Reinicie apos inspecao.");
@@ -139,6 +148,7 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         {
             cicloIrrigacaoSolicitado = false;
             falhaLimiteIrrigacao = true;
+            web.estatisticasIrrigacao().registrarFalhaLimite();
             faseBomba = FaseBomba::FALHA_LIMITE;
             definirBomba(false, "Bomba DESLIGADA - limite de pulsos atingido");
             Serial.println("FALHA: limite de pulsos por ciclo; verifique sensor, bomba e irrigacao. Reinicie apos inspecao.");
@@ -269,8 +279,11 @@ void loop()
     const bool nivelAtual = nivelBruto == Config::NIVEL_AGUA_PRESENTE;
     if (primeiraLeituraNivel || nivelAtual != aguaDisponivel)
     {
+        const bool primeiraLeitura = primeiraLeituraNivel;
         primeiraLeituraNivel = false;
         aguaDisponivel = nivelAtual;
+        if (!primeiraLeitura && !aguaDisponivel)
+            web.estatisticasIrrigacao().registrarReservatorioVazio();
         Serial.print("Nivel do reservatorio: ");
         Serial.println(aguaDisponivel ? "AGUA DETECTADA" : "SEM AGUA");
         atualizarTela = true;

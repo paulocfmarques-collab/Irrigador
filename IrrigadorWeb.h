@@ -11,6 +11,7 @@
 #include "IrrigadorSettings.h"
 #include "HistoricoIrrigacao.h"
 #include "PrometheusSettings.h"
+#include "EstatisticasIrrigacao.h"
 #include "HomeAssistantIrrigador.h"
 #include "DisplayOLED.h"
 
@@ -42,9 +43,9 @@ class IrrigadorWeb
   public:
     IrrigadorWeb(IrrigadorSettings& armazenamento, HomeAssistantIrrigador& homeAssistant,
                   HistoricoIrrigacao& historicoIrrigacao, PrometheusSettings& prometheusSettings,
-                  DisplayOLED& displayOLED)
+                  EstatisticasIrrigacao& estatisticasIrrigacao, DisplayOLED& displayOLED)
         : settings(armazenamento), ha(homeAssistant), historico(historicoIrrigacao),
-          prometheus(prometheusSettings), oled(displayOLED)
+          prometheus(prometheusSettings), estatisticas(estatisticasIrrigacao), oled(displayOLED)
     {
     }
 
@@ -59,6 +60,8 @@ class IrrigadorWeb
             Serial.println(F("[HIST] Falha ao iniciar historico persistente."));
         if (!prometheus.begin())
             Serial.println(F("[PROM] Falha ao iniciar configuracao Prometheus."));
+        if (!estatisticas.begin())
+            Serial.println(F("[STATS] Falha ao iniciar estatisticas persistentes."));
         instanciaWeb() = this;
         WiFi.persistent(false);
         WiFi.setAutoReconnect(false);
@@ -146,6 +149,7 @@ class IrrigadorWeb
     uint32_t epochAtual() const { return horaValida() ? static_cast<uint32_t>(time(nullptr)) : 0; }
     HistoricoIrrigacao& historicoIrrigacao() { return historico; }
     PrometheusSettings& configuracaoPrometheus() { return prometheus; }
+    EstatisticasIrrigacao& estatisticasIrrigacao() { return estatisticas; }
     bool registrarIrrigacao(uint8_t umidade) { return historico.adicionar(epochAtual(), umidade); }
 
   private:
@@ -153,6 +157,7 @@ class IrrigadorWeb
     HomeAssistantIrrigador& ha;
     HistoricoIrrigacao& historico;
     PrometheusSettings& prometheus;
+    EstatisticasIrrigacao& estatisticas;
     DisplayOLED& oled;
     ESP8266WebServer server{80};
     std::unique_ptr<ESP8266WebServer> metricsServer;
@@ -376,6 +381,7 @@ class IrrigadorWeb
             server.send(200, "text/html; charset=utf-8", html);
         });
         server.on("/api/status", HTTP_GET, [this]() { responderStatus(); });
+        server.on("/api/stats", HTTP_GET, [this]() { responderEstatisticasJson(); });
         server.on("/api/history", HTTP_GET, [this]() { responderHistoricoJson(); });
         server.on("/historico", HTTP_GET, [this]() { paginaHistorico(); });
         server.on("/api/command", HTTP_POST, [this]() { comandoWeb(); });
@@ -449,6 +455,12 @@ class IrrigadorWeb
                       "\"},\"home_assistant\":\"" + ha.status() + "\"}";
         server.sendHeader("Cache-Control", "no-store");
         server.send(200, "application/json; charset=utf-8", json);
+    }
+
+    void responderEstatisticasJson()
+    {
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json; charset=utf-8", estatisticas.json());
     }
 
     String formatarEpoch(uint32_t epoch, const char* formato) const
@@ -762,7 +774,7 @@ class IrrigadorWeb
             return;
         }
         String m;
-        m.reserve(850);
+        m.reserve(2600);
         m += "# HELP irrigador_soil_moisture_percent Umidade relativa calculada do solo.\n# TYPE irrigador_soil_moisture_percent gauge\nirrigador_soil_moisture_percent ";
         m += String(estadoUmidade);
         m += "\n# HELP irrigador_soil_adc Leitura ADC do sensor de solo.\n# TYPE irrigador_soil_adc gauge\nirrigador_soil_adc ";
@@ -777,6 +789,38 @@ class IrrigadorWeb
         m += String(pulsosCiclo);
         m += "\n# HELP irrigador_wifi_connected Wi-Fi conectado (1=sim).\n# TYPE irrigador_wifi_connected gauge\nirrigador_wifi_connected ";
         m += WiFi.status() == WL_CONNECTED ? "1\n" : "0\n";
+        m += "# HELP irrigador_wifi_rssi_dbm Nivel do sinal Wi-Fi em dBm (0 quando desconectado).\n# TYPE irrigador_wifi_rssi_dbm gauge\nirrigador_wifi_rssi_dbm ";
+        m += String(rssiAtual()) + "\n";
+        m += "# HELP irrigador_ntp_synced Relogio sincronizado por NTP (1=sim).\n# TYPE irrigador_ntp_synced gauge\nirrigador_ntp_synced ";
+        m += ntpValido() ? "1\n" : "0\n";
+        m += "# HELP irrigador_mqtt_connected Broker MQTT conectado (1=sim).\n# TYPE irrigador_mqtt_connected gauge\nirrigador_mqtt_connected ";
+        m += statusMqtt() == "Conectado" ? "1\n" : "0\n";
+        m += "# HELP irrigador_uptime_seconds Tempo desde a inicializacao em segundos.\n# TYPE irrigador_uptime_seconds gauge\nirrigador_uptime_seconds ";
+        m += String(millis() / 1000UL) + "\n";
+        m += "# HELP irrigador_moisture_start_threshold_percent Umidade abaixo da qual inicia a irrigacao.\n# TYPE irrigador_moisture_start_threshold_percent gauge\nirrigador_moisture_start_threshold_percent ";
+        m += String(Config::UMIDADE_BOMBA_LIGA) + "\n";
+        m += "# HELP irrigador_moisture_stop_threshold_percent Umidade a partir da qual encerra a irrigacao.\n# TYPE irrigador_moisture_stop_threshold_percent gauge\nirrigador_moisture_stop_threshold_percent ";
+        m += String(Config::UMIDADE_BOMBA_DESLIGA) + "\n";
+        m += "# HELP irrigador_pump_pulse_duration_seconds Duracao configurada de cada pulso da bomba.\n# TYPE irrigador_pump_pulse_duration_seconds gauge\nirrigador_pump_pulse_duration_seconds ";
+        m += String(static_cast<double>(Config::DURACAO_PULSO_BOMBA_MS) / 1000.0, 3) + "\n";
+        m += "# HELP irrigador_pump_pause_duration_seconds Pausa configurada entre pulsos da bomba.\n# TYPE irrigador_pump_pause_duration_seconds gauge\nirrigador_pump_pause_duration_seconds ";
+        m += String(static_cast<double>(Config::TEMPO_ABSORCAO_BOMBA_MS) / 1000.0, 3) + "\n";
+        m += "# HELP irrigador_pump_cycle_pulse_limit Limite de pulsos por ciclo de irrigacao.\n# TYPE irrigador_pump_cycle_pulse_limit gauge\nirrigador_pump_cycle_pulse_limit ";
+        m += String(Config::MAX_PULSOS_BOMBA_POR_CICLO) + "\n";
+        const DadosEstatisticasIrrigacao& s = estatisticas.dados;
+        m += "# HELP irrigador_cycles_started Ciclos de irrigacao iniciados desde o ultimo reset UDP.\n# TYPE irrigador_cycles_started gauge\nirrigador_cycles_started ";
+        m += String(s.ciclosIniciados);
+        m += "\n# HELP irrigador_cycles_completed Ciclos de irrigacao concluidos desde o ultimo reset UDP.\n# TYPE irrigador_cycles_completed gauge\nirrigador_cycles_completed ";
+        m += String(s.ciclosConcluidos);
+        m += "\n# HELP irrigador_pump_activations Acionamentos da bomba desde o ultimo reset UDP.\n# TYPE irrigador_pump_activations gauge\nirrigador_pump_activations ";
+        m += String(s.acionamentosBomba);
+        m += "\n# HELP irrigador_pump_runtime_seconds Tempo acumulado da bomba em segundos desde o ultimo reset UDP.\n# TYPE irrigador_pump_runtime_seconds gauge\nirrigador_pump_runtime_seconds ";
+        m += String(static_cast<double>(estatisticas.tempoBombaTotalMs()) / 1000.0, 3);
+        m += "\n# HELP irrigador_reservoir_empty_events Transicoes do reservatorio para vazio desde o ultimo reset UDP.\n# TYPE irrigador_reservoir_empty_events gauge\nirrigador_reservoir_empty_events ";
+        m += String(s.eventosReservatorioVazio);
+        m += "\n# HELP irrigador_irrigation_limit_faults Falhas por limite de irrigacao desde o ultimo reset UDP.\n# TYPE irrigador_irrigation_limit_faults gauge\nirrigador_irrigation_limit_faults ";
+        m += String(s.falhasLimite);
+        m += "\n";
         destino.sendHeader("Cache-Control", "no-store");
         destino.send(200, "text/plain; version=0.0.4; charset=utf-8", m);
     }
@@ -786,7 +830,8 @@ class IrrigadorWeb
         cmd.trim(); cmd.toLowerCase();
         if (cmd == "help" || cmd == "status" || cmd == "info" || cmd == "time" || cmd == "date" ||
             cmd == "ntp_status" || cmd == "net_info" || cmd == "ip" || cmd == "rssi" ||
-            cmd == "soil" || cmd == "tank" || cmd == "pump_status" || cmd == "ntp_sync" || cmd == "history")
+            cmd == "soil" || cmd == "tank" || cmd == "pump_status" || cmd == "stats" ||
+            cmd == "ntp_sync" || cmd == "history")
         {
             server.send(200, "text/plain; charset=utf-8", executarComando(cmd));
         }
@@ -798,7 +843,7 @@ class IrrigadorWeb
     {
         cmd.trim(); cmd.toLowerCase();
         if (cmd == "help")
-            return F("HELP\nSTATUS\nINFO\nTIME\nDATE\nNTP_SYNC\nNTP_STATUS\nSET_FUSO:-3\nDST_ON\nDST_OFF\nIP\nRSSI\nNET_INFO\nSOIL\nTANK\nPUMP_STATUS\nHISTORY\nREBOOT\nRESET_WIFI\n");
+            return F("HELP\nSTATUS\nINFO\nTIME\nDATE\nNTP_SYNC\nNTP_STATUS\nSET_FUSO:-3\nDST_ON\nDST_OFF\nIP\nRSSI\nNET_INFO\nSOIL\nTANK\nPUMP_STATUS\nSTATS\nHISTORY\nREBOOT\nRESET_WIFI\nRESET_STATS (somente UDP)\n");
         if (cmd == "time") return "Hora: " + horaTexto() + "\n";
         if (cmd == "date") return "Data: " + dataTexto() + "\n";
         if (cmd == "ntp_sync")
@@ -813,6 +858,7 @@ class IrrigadorWeb
         if (cmd == "soil") return "ADC: " + String(estadoAdc) + "\nUmidade: " + String(estadoUmidade) + "%\n";
         if (cmd == "tank") return String("Reservatorio: ") + (aguaPresente ? "AGUA DETECTADA\n" : "SEM AGUA\n");
         if (cmd == "pump_status") return String("Bomba: ") + (bombaLigada ? "LIGADA\n" : "DESLIGADA\n") + "Pulsos: " + String(pulsosCiclo) + "/" + String(Config::MAX_PULSOS_BOMBA_POR_CICLO) + "\nFalha: " + (falhaIrrigacao ? "SIM\n" : "NAO\n");
+        if (cmd == "stats") return estatisticas.json() + "\n";
         if (cmd == "history") return textoHistorico();
         if (cmd == "status" || cmd == "info") return "Wi-Fi: " + String(WiFi.status() == WL_CONNECTED ? "CONECTADO" : "PORTAL/DESCONECTADO") + "\n" + "Rede: " + WiFi.SSID() + "\n" + "IP: " + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : WiFi.softAPIP().toString()) + "\nNTP: " + (horaValida() ? "OK" : "AGUARDANDO") + "\n" + "Umidade: " + String(estadoUmidade) + "%\n" + "Reservatorio: " + (aguaPresente ? "OK" : "SEM AGUA") + "\nBomba: " + (bombaLigada ? "LIGADA" : "DESLIGADA") + "\nMQTT: " + ha.status() + "\nUptime: " + String(millis() / 1000) + " s\n";
         if (cmd == "set_fuso" || cmd.startsWith("set_fuso:"))
@@ -882,7 +928,16 @@ class IrrigadorWeb
         udp.flush();
         if (lidos <= 0) return;
         buffer[lidos] = '\0';
-        const String resposta = executarComando(String(buffer));
+        String comando(buffer);
+        comando.trim();
+        String normalizado = comando;
+        normalizado.toLowerCase();
+        String resposta;
+        if (normalizado == "reset_stats")
+            resposta = estatisticas.zerar(bombaLigada) ? "Estatisticas zeradas.\n" :
+                                              "Falha ao zerar estatisticas na EEPROM.\n";
+        else
+            resposta = executarComando(comando);
         udp.beginPacket(origem, porta); udp.print(resposta); udp.endPacket();
     }
 

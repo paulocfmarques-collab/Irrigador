@@ -18,10 +18,14 @@ Histórico das alterações do projeto.
 - Adicionadas telas OLED de rede/web e relógio/NTP ao ciclo de páginas do botão FLASH.
 - Adicionado desligamento automático do OLED após 30 s; o botão FLASH acende a tela e reinicia o temporizador.
 - Ajustado o primeiro toque após o descanso para manter a página atual ao acender o OLED.
+- Adicionadas estatísticas persistentes de ciclos, acionamentos e tempo da bomba, falta de água e falhas por limite.
+- Adicionado `/api/stats` em JSON para Grafana, métricas Prometheus e dashboard Grafana importável.
+- Ampliadas as métricas Prometheus com RSSI, NTP, MQTT, uptime e parâmetros de irrigação; modernizado o dashboard com indicadores e gráficos históricos.
+- Adicionado `RESET_STATS`, aceito exclusivamente por UDP na porta 4210.
 - Adicionado histórico persistente das dez irrigações concluídas, disponível pela web, JSON e comando `HISTORY` via UDP/Serial.
 - Ajustadas as faixas para lírio-da-paz: ligar a bomba abaixo de 40%, parar em 70%, crítico abaixo de 25% e encharcado acima de 80%.
 - Ajustada a entidade do reservatório no Home Assistant para exibir `Cheio`/`Vazio`, sem classe de umidade; removida a descoberta antiga de estado molhado/seco.
-- Identificado o sensor como Capacitive Soil Moisture Sensor V2.0.0 e atualizada a calibração: ADC 795 para seco e 340 para molhado; documentada a faixa de entrada de `A0`.
+- Identificado o sensor como Capacitive Soil Moisture Sensor V2.0.0 e atualizada a calibração para os valores mais recentes: ADC 783 para seco e 323 para molhado; documentada a faixa de entrada de `A0`.
 
 ### Documentação
 
@@ -62,4 +66,4 @@ Histórico das alterações do projeto.
 
 - Compilação e validação em bancada dos tempos de pulso/absorção e do intertravamento de água.
 - Confirmação da corrente nominal e de partida da bomba em relação à fonte de 5 V / 3 A.
-- Interface web, Telegram, MQTT e integração com Grafana.
+- Integração com Telegram.
