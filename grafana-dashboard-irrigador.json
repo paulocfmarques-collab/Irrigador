@@ -55,7 +55,7 @@
       "id": 1,
       "options": {
         "mode": "markdown",
-        "content": "# 🌱 Irrigador · Centro de controle\nMonitoramento ao vivo da planta, da bomba, do reservatório e da conectividade. **Lírio-da-paz:** faixa ideal 45–70%; iniciar abaixo de 40%; bomba em pulso de 5 s e pausa de 30 s. Estatísticas persistem no ESP. `RESET_STATS` via UDP/4210 zera os acumulados."
+        "content": "# 🌱 Irrigador · Centro de controle\nMonitoramento ao vivo da planta, da bomba, do reservatório e da conectividade. **Lírio-da-paz:** faixa ideal 45–70%; iniciar abaixo de 40%; bomba em pulso de 5 s e pausa de 30 s. Estatísticas persistem no ESP. `RESET_STATS` via UDP/4210 zera os acumulados.\nDetalhes do histórico (últimas 48 ocorrências): http://IP_DO_ESP/api/faults ou comando FAULTS."
       },
       "targets": [],
       "title": "",
@@ -2047,6 +2047,75 @@
         }
       ],
       "title": "Tempo desde reinício",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "description": "Quantidade de cada tipo de evento que permanece nos últimos 48 registros. Consulte /api/faults para sequência e horários.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 9
+      },
+      "id": 30,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "drawStyle": "line",
+        "lineInterpolation": "stepAfter",
+        "lineWidth": 2,
+        "fillOpacity": 18,
+        "showPoints": "never",
+        "spanNulls": false,
+        "stacking": {
+          "mode": "none",
+          "group": "A"
+        }
+      },
+      "targets": [
+        {
+          "instant": false,
+          "range": true,
+          "refId": "A",
+          "expr": "irrigador_fault_events_retained{instance=~\"$instance\"}",
+          "legendFormat": "{{code}}",
+          "editorMode": "code"
+        }
+      ],
+      "title": "Falhas recentes por tipo",
       "type": "timeseries"
     }
   ],

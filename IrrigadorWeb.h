@@ -12,10 +12,12 @@
 #include "HistoricoIrrigacao.h"
 #include "PrometheusSettings.h"
 #include "EstatisticasIrrigacao.h"
+#include "HistoricoFalhas.h"
 #include "HomeAssistantIrrigador.h"
 #include "DisplayOLED.h"
 
 extern bool otaEmAndamento;
+extern bool oledDisponivel;
 
 const char IRRIGADOR_DASHBOARD[] PROGMEM = R"IRRIGADOR(
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10251c"><title>Irrigador</title>
@@ -29,7 +31,7 @@ const char IRRIGADOR_DASHBOARD[] PROGMEM = R"IRRIGADOR(
 <section class="card"><h2>Relógio</h2><div class="value" id="clock">--:--:--</div><div id="date" class="muted">Aguardando NTP</div><div class="row"><span>Sincronização</span><strong id="ntp">--</strong></div><button onclick="cmd('NTP_SYNC')">Sincronizar agora</button></section>
 <section class="card"><h2>Rede</h2><div class="row"><span>Estado</span><strong id="wifi">--</strong></div><div class="row"><span>SSID</span><strong id="ssid">--</strong></div><div class="row"><span>IP</span><strong id="ip">--</strong></div><div class="row"><span>Sinal</span><strong id="rssi">--</strong></div><div class="row"><span>MQTT</span><strong id="mqtt">--</strong></div></section>
 </div>
-<section class="card"><h2>Comandos de diagnóstico</h2><div class="command"><input id="command" maxlength="255" placeholder="HELP, STATUS, TIME, SOIL, TANK..." aria-label="Comando"><button onclick="sendCommand()">Enviar</button></div><pre id="reply">Comandos aceitos também pela serial e UDP 4210.</pre><div class="actions"><button onclick="cmd('STATUS')">STATUS</button><button onclick="cmd('NET_INFO')">NET_INFO</button><button onclick="cmd('PUMP_STATUS')">PUMP_STATUS</button></div></section>
+<section class="card"><h2>Comandos de diagnóstico</h2><div class="command"><input id="command" maxlength="255" placeholder="HELP, STATUS, TIME, SOIL, TANK..." aria-label="Comando"><button onclick="sendCommand()">Enviar</button></div><pre id="reply">Comandos aceitos também pela serial e UDP 4210.</pre><div class="actions"><button onclick="cmd('STATUS')">STATUS</button><button onclick="cmd('NET_INFO')">NET_INFO</button><button onclick="cmd('PUMP_STATUS')">PUMP_STATUS</button><button onclick="cmd('FAULTS')">FAULTS</button></div></section>
 <footer>Atualização automática a cada 3 s. O painel não oferece acionamento manual da bomba; o intertravamento e os limites permanecem no firmware.</footer>
 </main><script>
 const $=id=>document.getElementById(id);async function cmd(command){try{const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({command})});$('reply').textContent=await r.text()}catch(e){$('reply').textContent='Falha de comunicação com o irrigador.'}}
@@ -43,9 +45,11 @@ class IrrigadorWeb
   public:
     IrrigadorWeb(IrrigadorSettings& armazenamento, HomeAssistantIrrigador& homeAssistant,
                   HistoricoIrrigacao& historicoIrrigacao, PrometheusSettings& prometheusSettings,
-                  EstatisticasIrrigacao& estatisticasIrrigacao, DisplayOLED& displayOLED)
+                  EstatisticasIrrigacao& estatisticasIrrigacao,
+                  HistoricoFalhas& historicoDeFalhas, DisplayOLED& displayOLED)
         : settings(armazenamento), ha(homeAssistant), historico(historicoIrrigacao),
-          prometheus(prometheusSettings), estatisticas(estatisticasIrrigacao), oled(displayOLED)
+          prometheus(prometheusSettings), estatisticas(estatisticasIrrigacao),
+          falhas(historicoDeFalhas), oled(displayOLED)
     {
     }
 
@@ -54,14 +58,24 @@ class IrrigadorWeb
         if (!settings.begin())
         {
             Serial.println(F("[CFG] Falha ao iniciar EEPROM."));
+            registrarEventoFalha(CodigoFalhaIrrigador::CONFIGURACAO_INDISPONIVEL);
             return false;
         }
         if (!historico.begin())
+        {
             Serial.println(F("[HIST] Falha ao iniciar historico persistente."));
+            registrarEventoFalha(CodigoFalhaIrrigador::HISTORICO_IRRIGACAO_INDISPONIVEL);
+        }
         if (!prometheus.begin())
+        {
             Serial.println(F("[PROM] Falha ao iniciar configuracao Prometheus."));
+            registrarEventoFalha(CodigoFalhaIrrigador::CONFIG_PROMETHEUS_INDISPONIVEL);
+        }
         if (!estatisticas.begin())
+        {
             Serial.println(F("[STATS] Falha ao iniciar estatisticas persistentes."));
+            registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_INDISPONIVEIS);
+        }
         instanciaWeb() = this;
         WiFi.persistent(false);
         WiFi.setAutoReconnect(false);
@@ -77,11 +91,13 @@ class IrrigadorWeb
         ArduinoOTA.setPort(8266);
         ArduinoOTA.onStart([]() {
             otaEmAndamento = true;
-            instanciaWeb()->oled.mostrarProgressoOTA(0);
+            if (oledDisponivel)
+                instanciaWeb()->oled.mostrarProgressoOTA(0);
             Serial.println(F("[OTA] Atualizacao ArduinoOTA iniciada; bomba suspensa."));
         });
         ArduinoOTA.onEnd([]() {
-            instanciaWeb()->oled.mostrarStatusOTA("Concluida");
+            if (oledDisponivel)
+                instanciaWeb()->oled.mostrarStatusOTA("Concluida");
             Serial.println(F("[OTA] Atualizacao concluida; reiniciando."));
         });
         ArduinoOTA.onProgress([](unsigned int atual, unsigned int total) {
@@ -90,13 +106,17 @@ class IrrigadorWeb
             if (percentual != anterior)
             {
                 anterior = percentual;
-                instanciaWeb()->oled.mostrarProgressoOTA(percentual);
+                if (oledDisponivel)
+                    instanciaWeb()->oled.mostrarProgressoOTA(percentual);
                 Serial.printf("[OTA] %u%%\n", percentual);
             }
         });
         ArduinoOTA.onError([](ota_error_t erro) {
             otaEmAndamento = false;
-            instanciaWeb()->oled.mostrarStatusOTA("Falha");
+            if (oledDisponivel)
+                instanciaWeb()->oled.mostrarStatusOTA("Falha");
+            instanciaWeb()->registrarEventoFalha(CodigoFalhaIrrigador::OTA_FALHOU,
+                                                 static_cast<int16_t>(erro));
             Serial.printf("[OTA] Erro: %u\n", erro);
         });
 
@@ -142,6 +162,13 @@ class IrrigadorWeb
     int rssiAtual() const { return wifiConectado() ? WiFi.RSSI() : 0; }
     String statusMqtt() { return ha.status(); }
     bool ntpValido() const { return horaValida(); }
+    bool registrarEventoFalha(CodigoFalhaIrrigador codigo, int16_t detalhe = 0)
+    {
+        const bool salvo = falhas.registrar(codigo, detalhe, epochAtual());
+        if (!salvo)
+            Serial.println(F("[FALHAS] Falha ao persistir evento; consulte a serial."));
+        return salvo;
+    }
     String horaAtual() const { return horaTexto(); }
     String dataAtual() const { return dataTexto(); }
     int fusoAtual() const { return settings.dados.fuso; }
@@ -158,6 +185,7 @@ class IrrigadorWeb
     HistoricoIrrigacao& historico;
     PrometheusSettings& prometheus;
     EstatisticasIrrigacao& estatisticas;
+    HistoricoFalhas& falhas;
     DisplayOLED& oled;
     ESP8266WebServer server{80};
     std::unique_ptr<ESP8266WebServer> metricsServer;
@@ -377,11 +405,13 @@ class IrrigadorWeb
         server.on("/", HTTP_GET, [this]() {
             server.sendHeader("Cache-Control", "no-store");
             String html = FPSTR(IRRIGADOR_DASHBOARD);
-            html.replace("</nav>", "<a href='/historico'>Historico</a></nav>");
+            html.replace("</nav>", "<a href='/historico'>Historico</a><a href='/falhas'>Falhas</a></nav>");
             server.send(200, "text/html; charset=utf-8", html);
         });
         server.on("/api/status", HTTP_GET, [this]() { responderStatus(); });
         server.on("/api/stats", HTTP_GET, [this]() { responderEstatisticasJson(); });
+        server.on("/api/faults", HTTP_GET, [this]() { responderFalhasJson(); });
+        server.on("/falhas", HTTP_GET, [this]() { paginaFalhas(); });
         server.on("/api/history", HTTP_GET, [this]() { responderHistoricoJson(); });
         server.on("/historico", HTTP_GET, [this]() { paginaHistorico(); });
         server.on("/api/command", HTTP_POST, [this]() { comandoWeb(); });
@@ -461,6 +491,21 @@ class IrrigadorWeb
     {
         server.sendHeader("Cache-Control", "no-store");
         server.send(200, "application/json; charset=utf-8", estatisticas.json());
+    }
+
+    void responderFalhasJson()
+    {
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json; charset=utf-8", falhas.json());
+    }
+
+    void paginaFalhas()
+    {
+        String html = F("<!doctype html><html lang='pt-BR'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Historico de falhas</title><style>body{font:16px system-ui;max-width:1000px;margin:24px auto;padding:0 16px;background:#0b1511;color:#edf7ef}section{background:#14241d;padding:18px;border:1px solid #294237;border-radius:14px}a,button{color:#edf7ef;background:#20372c;border:1px solid #294237;border-radius:9px;padding:9px 12px;text-decoration:none;font:inherit;cursor:pointer}a:hover,button:hover{border-color:#7ee0a1}.muted{color:#a9c0b0}.error{color:#ff7777}.warning{color:#ffd166}.info{color:#7ee0a1}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid #294237}th{color:#a9c0b0}code{overflow-wrap:anywhere}.actions{display:flex;gap:8px;margin:14px 0}@media(max-width:650px){table{font-size:13px}th,td{padding:6px}}</style><h1>Historico de falhas</h1><p class='muted'>Eventos recentes salvos no ESP. O registro mais antigo e substituido quando o historico circular enche.</p><div class='actions'><a href='/'>Voltar ao painel</a><button onclick='carregar()'>Atualizar</button><a href='/api/faults'>Ver JSON</a></div><section><p id='summary'>Carregando historico...</p><table><thead><tr><th>Seq.</th><th>Data/hora</th><th>Uptime</th><th>Severidade</th><th>Evento</th><th>Detalhe</th></tr></thead><tbody id='events'></tbody></table></section><script>function carregar(){fetch('/api/faults',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{document.getElementById('summary').textContent=d.count+' eventos guardados de '+d.capacity+'; total registrado: '+d.total_recorded+'; sobrescritos: '+d.older_events_overwritten;const body=document.getElementById('events');body.replaceChildren();if(!d.events.length){const row=body.insertRow();const cell=row.insertCell();cell.colSpan=6;cell.textContent='Nenhum evento registrado.';return}d.events.slice().reverse().forEach(e=>{const row=body.insertRow();const values=[e.sequence,e.epoch?new Date(e.epoch*1000).toLocaleString('pt-BR'):'NTP sem sincronismo',Math.floor(e.uptime_seconds/86400)+'d '+Math.floor(e.uptime_seconds%86400/3600)+'h '+Math.floor(e.uptime_seconds%3600/60)+'m',e.severity.toUpperCase(),e.code,e.reset_cause?('Causa do reset: '+e.reset_cause+'; detalhe='+e.detail):('detalhe='+e.detail)];values.forEach(v=>{const c=row.insertCell();c.textContent=v});row.cells[3].className=e.severity})}).catch(()=>{document.getElementById('summary').textContent='Nao foi possivel carregar o historico.'})}carregar();setInterval(carregar,10000)</script></html>");
+        html.replace("e.severity.toUpperCase()", "({error:'ERRO',warning:'ATENCAO',info:'INFO'}[e.severity]||e.severity)");
+        html.replace("e.code,e.reset_cause?", "({DEVICE_BOOT:'Inicializacao',OLED_UNAVAILABLE:'OLED indisponivel',IRRIGATION_HISTORY_UNAVAILABLE:'Historico de irrigacao indisponivel',PROMETHEUS_CONFIG_UNAVAILABLE:'Configuracao Prometheus indisponivel',STATISTICS_UNAVAILABLE:'Estatisticas indisponiveis',RESERVOIR_EMPTY:'Reservatorio vazio',RESERVOIR_RESTORED:'Agua restaurada',PUMP_PULSE_LIMIT_REACHED:'Limite de pulsos atingido',WIFI_DISCONNECTED:'Wi-Fi desconectado',WIFI_RESTORED:'Wi-Fi restaurado',MQTT_DISCONNECTED:'MQTT desconectado',MQTT_RESTORED:'MQTT restaurado',SOIL_ADC_OUT_OF_RANGE:'ADC do solo fora da faixa',SOIL_ADC_RESTORED:'ADC do solo normalizado',OTA_FAILED:'Falha no OTA',IRRIGATION_HISTORY_SAVE_FAILED:'Falha ao gravar historico',STATISTICS_SAVE_FAILED:'Falha ao gravar estatisticas',SETTINGS_UNAVAILABLE:'Configuracao indisponivel'}[e.code]||e.code)+' ['+e.code+']',e.reset_cause?");
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "text/html; charset=utf-8", html);
     }
 
     String formatarEpoch(uint32_t epoch, const char* formato) const
@@ -774,7 +819,7 @@ class IrrigadorWeb
             return;
         }
         String m;
-        m.reserve(2600);
+        m.reserve(5000);
         m += "# HELP irrigador_soil_moisture_percent Umidade relativa calculada do solo.\n# TYPE irrigador_soil_moisture_percent gauge\nirrigador_soil_moisture_percent ";
         m += String(estadoUmidade);
         m += "\n# HELP irrigador_soil_adc Leitura ADC do sensor de solo.\n# TYPE irrigador_soil_adc gauge\nirrigador_soil_adc ";
@@ -821,6 +866,7 @@ class IrrigadorWeb
         m += "\n# HELP irrigador_irrigation_limit_faults Falhas por limite de irrigacao desde o ultimo reset UDP.\n# TYPE irrigador_irrigation_limit_faults gauge\nirrigador_irrigation_limit_faults ";
         m += String(s.falhasLimite);
         m += "\n";
+        m += falhas.metricasPrometheus();
         destino.sendHeader("Cache-Control", "no-store");
         destino.send(200, "text/plain; version=0.0.4; charset=utf-8", m);
     }
@@ -831,7 +877,7 @@ class IrrigadorWeb
         if (cmd == "help" || cmd == "status" || cmd == "info" || cmd == "time" || cmd == "date" ||
             cmd == "ntp_status" || cmd == "net_info" || cmd == "ip" || cmd == "rssi" ||
             cmd == "soil" || cmd == "tank" || cmd == "pump_status" || cmd == "stats" ||
-            cmd == "ntp_sync" || cmd == "history")
+            cmd == "ntp_sync" || cmd == "history" || cmd == "faults")
         {
             server.send(200, "text/plain; charset=utf-8", executarComando(cmd));
         }
@@ -843,7 +889,7 @@ class IrrigadorWeb
     {
         cmd.trim(); cmd.toLowerCase();
         if (cmd == "help")
-            return F("HELP\nSTATUS\nINFO\nTIME\nDATE\nNTP_SYNC\nNTP_STATUS\nSET_FUSO:-3\nDST_ON\nDST_OFF\nIP\nRSSI\nNET_INFO\nSOIL\nTANK\nPUMP_STATUS\nSTATS\nHISTORY\nREBOOT\nRESET_WIFI\nRESET_STATS (somente UDP)\n");
+            return F("HELP\nSTATUS\nINFO\nTIME\nDATE\nNTP_SYNC\nNTP_STATUS\nSET_FUSO:-3\nDST_ON\nDST_OFF\nIP\nRSSI\nNET_INFO\nSOIL\nTANK\nPUMP_STATUS\nSTATS\nHISTORY\nFAULTS\nREBOOT\nRESET_WIFI\nRESET_STATS (somente UDP)\n");
         if (cmd == "time") return "Hora: " + horaTexto() + "\n";
         if (cmd == "date") return "Data: " + dataTexto() + "\n";
         if (cmd == "ntp_sync")
@@ -860,6 +906,7 @@ class IrrigadorWeb
         if (cmd == "pump_status") return String("Bomba: ") + (bombaLigada ? "LIGADA\n" : "DESLIGADA\n") + "Pulsos: " + String(pulsosCiclo) + "/" + String(Config::MAX_PULSOS_BOMBA_POR_CICLO) + "\nFalha: " + (falhaIrrigacao ? "SIM\n" : "NAO\n");
         if (cmd == "stats") return estatisticas.json() + "\n";
         if (cmd == "history") return textoHistorico();
+        if (cmd == "faults") return falhas.json() + "\n";
         if (cmd == "status" || cmd == "info") return "Wi-Fi: " + String(WiFi.status() == WL_CONNECTED ? "CONECTADO" : "PORTAL/DESCONECTADO") + "\n" + "Rede: " + WiFi.SSID() + "\n" + "IP: " + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : WiFi.softAPIP().toString()) + "\nNTP: " + (horaValida() ? "OK" : "AGUARDANDO") + "\n" + "Umidade: " + String(estadoUmidade) + "%\n" + "Reservatorio: " + (aguaPresente ? "OK" : "SEM AGUA") + "\nBomba: " + (bombaLigada ? "LIGADA" : "DESLIGADA") + "\nMQTT: " + ha.status() + "\nUptime: " + String(millis() / 1000) + " s\n";
         if (cmd == "set_fuso" || cmd.startsWith("set_fuso:"))
         {

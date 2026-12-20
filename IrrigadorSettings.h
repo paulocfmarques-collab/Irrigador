@@ -29,7 +29,8 @@ struct IrrigadorPersistencia
 class IrrigadorSettings
 {
   public:
-    static constexpr size_t EEPROM_BYTES = 1024;
+    // Inclui uma área circular para o histórico persistente de falhas.
+    static constexpr size_t EEPROM_BYTES = 2048;
     static constexpr uint32_t MAGIC = 0x49525247;
     IrrigadorPersistencia dados{};
 

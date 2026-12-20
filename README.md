@@ -94,6 +94,8 @@ A página `/config` permite ajustar o fuso inteiro entre UTC−12 e UTC+14, ativ
 | `/prometheus.yml` | Download do exemplo de configuração do Prometheus |
 | `/api/status` | Estado atual em JSON |
 | `/api/stats` | Estatísticas persistentes em JSON para Grafana |
+| `/api/faults` | Histórico circular persistente de falhas e recuperações |
+| `/falhas` | Histórico de falhas em tabela legível no navegador |
 | `/historico` | Últimas 10 irrigações concluídas |
 | `/api/history` | Histórico de irrigações em JSON |
 | `/api/command` | Comandos de diagnóstico permitidos pela web |
@@ -113,6 +115,8 @@ Em `/prometheus`, configure o endereço do servidor Prometheus, a porta local do
 O Prometheus usa coleta direta (pull): acesse `/metrics` pelo ESP8266. Salvar as preferências no irrigador não altera o arquivo nem configura remotamente o servidor Prometheus. O endpoint publica leituras do solo, estado dos dispositivos e integrações, RSSI, uptime, setpoints e tempos configurados, além das estatísticas persistentes de irrigação.
 
 A rota `/api/stats` fornece JSON para integrar ao Grafana com um datasource compatível com APIs HTTP/JSON. O dashboard Grafana pronto para importar, usando Prometheus, está em [grafana-dashboard-irrigador.json](grafana-dashboard-irrigador.json). O Prometheus precisa alcançar o endereço do ESP8266 na rede local. O intervalo configurado no dispositivo é uma sugestão para o YAML; a frequência real depende também da configuração do servidor Prometheus.
+
+O histórico de falhas fica em uma área circular persistente da EEPROM: mantém os 48 eventos mais recentes e informa quantos antigos foram sobrescritos. Veja `/falhas` no navegador, consulte `/api/faults` em JSON ou envie `FAULTS` pela Serial/UDP. Ele registra resets, falhas de inicialização, reservatório vazio/restaurado, limite de pulsos, falhas e recuperações de rede/MQTT, ADC saturado e erros de OTA/gravação. O Prometheus expõe a contagem total e os tipos ainda presentes no histórico; o Grafana mostra a série recente por tipo. O ESP continua a irrigação se o OLED falhar; o buzzer de alerta continua habilitado.
 
 ## Home Assistant
 
@@ -134,6 +138,7 @@ Os comandos aceitam maiúsculas ou minúsculas e estão disponíveis pela Serial
 | `TANK` | Estado do reservatório |
 | `PUMP_STATUS` | Bomba, falha e pulsos usados no ciclo |
 | `HISTORY` | Dez últimas irrigações concluídas |
+| `FAULTS` | Histórico persistente de falhas e recuperações |
 | `IP` / `RSSI` / `NET_INFO` | Diagnóstico da rede |
 | `TIME` / `DATE` | Hora e data locais |
 | `NTP_SYNC` / `NTP_STATUS` | Sincronização e estado do relógio |

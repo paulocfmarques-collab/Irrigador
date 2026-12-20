@@ -22,6 +22,10 @@ Histórico das alterações do projeto.
 - Adicionado `/api/stats` em JSON para Grafana, métricas Prometheus e dashboard Grafana importável.
 - Ampliadas as métricas Prometheus com RSSI, NTP, MQTT, uptime e parâmetros de irrigação; modernizado o dashboard com indicadores e gráficos históricos.
 - Adicionado `RESET_STATS`, aceito exclusivamente por UDP na porta 4210.
+- Adicionado histórico circular de 48 falhas/eventos em EEPROM, consultável por `/api/faults` e `FAULTS`.
+- Adicionada a página `/falhas` com tabela legível, severidade em português e atualização automática; `/api/faults` permanece disponível em JSON.
+- Expostas ao Prometheus as contagens totais e recentes por tipo de evento; adicionado gráfico de falhas ao dashboard.
+- Registrados resets, falhas e recuperações de reservatório, rede/MQTT, ADC, OTA e persistência; falha do OLED não bloqueia mais o controle da irrigação.
 - Adicionado histórico persistente das dez irrigações concluídas, disponível pela web, JSON e comando `HISTORY` via UDP/Serial.
 - Ajustadas as faixas para lírio-da-paz: ligar a bomba abaixo de 40%, parar em 70%, crítico abaixo de 25% e encharcado acima de 80%.
 - Ajustada a entidade do reservatório no Home Assistant para exibir `Cheio`/`Vazio`, sem classe de umidade; removida a descoberta antiga de estado molhado/seco.

@@ -32,9 +32,11 @@ O painel apresenta hora, data e estado NTP. O relógio não tem bateria RTC: ap�
 | GET | `/` | Painel de umidade, bomba, reservatório, rede, relógio e MQTT |
 | GET | `/api/status` | Estado atual em JSON |
 | GET | `/api/stats` | Estatísticas acumuladas em JSON para Grafana |
+| GET | `/api/faults` | Histórico persistente das últimas 48 falhas/eventos |
+| GET | `/falhas` | Histórico em tabela de texto legível no navegador |
 | GET | `/historico` | Últimas 10 irrigações concluídas |
 | GET | `/api/history` | Histórico em JSON para consulta/integração |
-| POST | `/api/command` | Executa comandos de diagnóstico permitidos pela web, incluindo `HISTORY` |
+| POST | `/api/command` | Executa comandos de diagnóstico permitidos pela web, incluindo `HISTORY` e `FAULTS` |
 | GET | `/config` | Formulário de redes e relógio |
 | POST | `/salvar` | Persiste as redes e reinicia o dispositivo |
 | POST | `/set_fuso` | Salva `fuso` e a caixa opcional `dst` |
@@ -69,6 +71,7 @@ O painel atualiza `/api/status` a cada tres segundos. Ele nao tem botao para lig
 | `STATS` | Estatísticas acumuladas em JSON |
 | `RESET_STATS` | Zera estatísticas persistentes. Aceito exclusivamente por UDP |
 | `HISTORY` | Dez últimas irrigações concluídas, com data, hora e umidade |
+| `FAULTS` | Histórico persistente de falhas e recuperações em JSON |
 | `IP`, `RSSI`, `NET_INFO` | Endereço, sinal e dados da rede |
 | `TIME`, `DATE` | Hora e data locais |
 | `NTP_SYNC`, `NTP_STATUS` | Solicita e consulta a sincronização |
@@ -89,6 +92,14 @@ A atualização é feita pela IDE, não por formulário HTTP. A opção de flash
 ## Histórico de irrigações
 
 O ESP8266 mantém em EEPROM as dez irrigações concluídas mais recentes. Um registro é criado quando o ciclo atinge a umidade de desligamento e contém data/hora local (quando NTP foi sincronizado) e a umidade medida. Os registros sobrevivem a reinicializações e são substituídos em ordem circular quando o histórico enche. Consulte `/historico` no navegador, `/api/history` em JSON ou envie `HISTORY` pela Serial/UDP na porta 4210.
+
+## Histórico de falhas
+
+`/falhas` mostra os eventos persistentes em uma tabela cronológica, com atualização automática a cada 10 s. `/api/faults` retorna os mesmos dados em JSON, e `FAULTS` os exibe pela Serial, UDP ou caixa de diagnóstico web. O registro reserva espaço para 48 eventos; quando enche, o mais antigo é sobrescrito e `older_events_overwritten` aumenta. Cada evento informa sequência, código, severidade, detalhe, uptime e epoch. `epoch=0` significa que o relógio ainda não havia sido sincronizado. O histórico não é apagado por `RESET_STATS`.
+
+O firmware registra inicializações e causa de reset (incluindo watchdog/exceção), falhas de inicialização dos módulos de persistência, OLED indisponível, reservatório vazio e retorno da água, limite de pulsos, perda/retorno de Wi-Fi e MQTT após estabilidade de 5 s, ADC continuamente próximo aos extremos (cinco leituras) e recuperação do ADC, falhas OTA e falhas ao gravar histórico/estatísticas. Esses eventos ajudam a localizar problemas que o software consegue detectar; falhas de alimentação, bomba, fiação ou sensores podem exigir inspeção física.
+
+Se o OLED não iniciar, o firmware registra o evento e mantém o controle local da bomba funcionando. Com o OLED indisponível, o buzzer permanece habilitado para alertas.
 
 ## Faixa de umidade para o lírio-da-paz
 
@@ -150,6 +161,24 @@ O endpoint publica gauges para:
 | `irrigador_pump_pulse_duration_seconds` | Duração configurada do pulso da bomba |
 | `irrigador_pump_pause_duration_seconds` | Pausa configurada entre pulsos |
 | `irrigador_pump_cycle_pulse_limit` | Limite de pulsos por ciclo |
+| `irrigador_fault_history_total` | Total acumulado de eventos registrados no histórico |
+| `irrigador_fault_events_retained{code}` | Ocorrências por código ainda presentes nos últimos 48 registros |
+
+### Eventos armazenados
+
+| Código | Registro gerado |
+|---|---|
+| `DEVICE_BOOT` | Inicialização com a causa de reset classificada em `reset_cause` |
+| `OLED_UNAVAILABLE` | OLED não inicializou; o controle local segue funcionando |
+| `SETTINGS_UNAVAILABLE`, `IRRIGATION_HISTORY_UNAVAILABLE`, `PROMETHEUS_CONFIG_UNAVAILABLE`, `STATISTICS_UNAVAILABLE` | Falha ao iniciar armazenamento/configuração |
+| `RESERVOIR_EMPTY`, `RESERVOIR_RESTORED` | Reservatório vazio detectado ou retorno da água |
+| `PUMP_PULSE_LIMIT_REACHED` | Proteção encerrou o ciclo; `detail` contém o número de pulsos |
+| `WIFI_DISCONNECTED`, `WIFI_RESTORED`, `MQTT_DISCONNECTED`, `MQTT_RESTORED` | Perda ou recuperação estável por pelo menos 5 s |
+| `SOIL_ADC_OUT_OF_RANGE`, `SOIL_ADC_RESTORED` | ADC em 0–4 ou 1019–1023 por cinco leituras, ou retorno à faixa |
+| `OTA_FAILED` | Atualização OTA falhou; `detail` contém o código reportado pela biblioteca |
+| `IRRIGATION_HISTORY_SAVE_FAILED`, `STATISTICS_SAVE_FAILED` | EEPROM recusou a gravação do histórico/estatísticas |
+
+Cada registro tem `sequence`, `epoch`, `uptime_seconds`, `code`, `severity` e `detail`. `reset_cause` aparece em `DEVICE_BOOT`; epoch zero indica que o relógio ainda não estava sincronizado. Não há comando de limpeza do log, para preservar os dados de diagnóstico.
 | `irrigador_cycles_started` | Ciclos iniciados desde o reset das estatísticas |
 | `irrigador_cycles_completed` | Ciclos concluídos após ao menos um pulso |
 | `irrigador_pump_activations` | Acionamentos da bomba desde o reset |

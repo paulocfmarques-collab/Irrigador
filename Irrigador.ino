@@ -7,6 +7,7 @@
 #include "HistoricoIrrigacao.h"
 #include "PrometheusSettings.h"
 #include "EstatisticasIrrigacao.h"
+#include "HistoricoFalhas.h"
 #include "HomeAssistantIrrigador.h"
 #include "IrrigadorWeb.h"
 
@@ -18,9 +19,12 @@ IrrigadorSettings armazenamento;
 HistoricoIrrigacao historico;
 PrometheusSettings prometheusSettings;
 EstatisticasIrrigacao estatisticas;
+HistoricoFalhas historicoFalhas;
 HomeAssistantIrrigador homeAssistant(armazenamento);
-IrrigadorWeb web(armazenamento, homeAssistant, historico, prometheusSettings, estatisticas, oled);
+IrrigadorWeb web(armazenamento, homeAssistant, historico, prometheusSettings, estatisticas,
+                 historicoFalhas, oled);
 bool otaEmAndamento = false;
+bool oledDisponivel = false;
 
 bool botaoAnterior = HIGH;
 bool botaoEstavel = HIGH;
@@ -52,6 +56,61 @@ enum class TipoAvisoBuzzer
 FaseBomba faseBomba = FaseBomba::INATIVA;
 TipoAvisoBuzzer tipoAvisoBuzzer = TipoAvisoBuzzer::SILENCIO;
 
+int16_t classificarMotivoReset(const String& motivo)
+{
+    if (motivo.indexOf("Power") >= 0) return 1;
+    if (motivo.indexOf("Software Watchdog") >= 0) return 7;
+    if (motivo.indexOf("Hardware Watchdog") >= 0 || motivo.indexOf("Watchdog") >= 0) return 2;
+    if (motivo.indexOf("Exception") >= 0) return 3;
+    if (motivo.indexOf("Software") >= 0 || motivo.indexOf("restart") >= 0) return 4;
+    if (motivo.indexOf("Deep-Sleep") >= 0) return 5;
+    if (motivo.indexOf("External") >= 0) return 6;
+    return 0;
+}
+
+bool monitorRedeInicializado = false;
+bool monitorRedeEstavel = false;
+bool monitorRedeCandidato = false;
+bool monitorRedeJaConectou = false;
+uint32_t monitorRedeDesde = 0;
+bool monitorMqttInicializado = false;
+bool monitorMqttEstavel = false;
+bool monitorMqttCandidato = false;
+bool monitorMqttJaConectou = false;
+uint32_t monitorMqttDesde = 0;
+
+void monitorarConectividade(bool conectado, bool& inicializado, bool& estavel,
+                            bool& candidato, bool& jaConectou, uint32_t& desde,
+                            CodigoFalhaIrrigador desconectado,
+                            CodigoFalhaIrrigador restaurado)
+{
+    const uint32_t agora = millis();
+    if (!inicializado)
+    {
+        inicializado = true;
+        estavel = conectado;
+        candidato = conectado;
+        jaConectou = conectado;
+        desde = agora;
+        return;
+    }
+    if (conectado != candidato)
+    {
+        candidato = conectado;
+        desde = agora;
+        return;
+    }
+    if (candidato == estavel || (agora - desde) < 5000UL)
+        return;
+    if (!candidato && jaConectou)
+        web.registrarEventoFalha(desconectado);
+    else if (candidato && jaConectou)
+        web.registrarEventoFalha(restaurado);
+    estavel = candidato;
+    if (estavel)
+        jaConectou = true;
+}
+
 void definirBomba(bool ligar, const char* mensagem)
 {
     if (ligar == bombaLigada)
@@ -59,9 +118,15 @@ void definirBomba(bool ligar, const char* mensagem)
 
     bombaLigada = ligar;
     if (bombaLigada)
-        web.estatisticasIrrigacao().registrarBombaLigada();
+    {
+        if (!web.estatisticasIrrigacao().registrarBombaLigada())
+            web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
+    }
     else
-        web.estatisticasIrrigacao().registrarBombaDesligada();
+    {
+        if (!web.estatisticasIrrigacao().registrarBombaDesligada())
+            web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
+    }
     digitalWrite(Config::PIN_RELE_BOMBA,
                  bombaLigada ? Config::RELE_BOMBA_LIGADO : Config::RELE_BOMBA_DESLIGADO);
     Serial.println(mensagem);
@@ -85,7 +150,8 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         cicloIrrigacaoSolicitado = true;
         pulsosBombaNoCiclo = 0;
         faseBomba = FaseBomba::INATIVA;
-        web.estatisticasIrrigacao().registrarCicloIniciado();
+        if (!web.estatisticasIrrigacao().registrarCicloIniciado())
+            web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
         Serial.println("Ciclo de irrigacao iniciado");
     }
 
@@ -97,11 +163,15 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         Serial.println("Ciclo de irrigacao concluido");
         if (pulsosBombaNoCiclo > 0)
         {
-            web.estatisticasIrrigacao().registrarCicloConcluido();
+            if (!web.estatisticasIrrigacao().registrarCicloConcluido())
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
             if (web.registrarIrrigacao(static_cast<uint8_t>(umidade)))
                 Serial.println("Irrigacao registrada no historico persistente");
             else
+            {
                 Serial.println("Falha ao registrar irrigacao no historico");
+                web.registrarEventoFalha(CodigoFalhaIrrigador::HISTORICO_IRRIGACAO_GRAVACAO_FALHOU);
+            }
         }
         return;
     }
@@ -122,7 +192,10 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         {
             cicloIrrigacaoSolicitado = false;
             falhaLimiteIrrigacao = true;
-            web.estatisticasIrrigacao().registrarFalhaLimite();
+            if (!web.estatisticasIrrigacao().registrarFalhaLimite())
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
+            web.registrarEventoFalha(CodigoFalhaIrrigador::LIMITE_PULSOS_ATINGIDO,
+                                     pulsosBombaNoCiclo);
             faseBomba = FaseBomba::FALHA_LIMITE;
             definirBomba(false, "Bomba DESLIGADA - limite de pulsos atingido");
             Serial.println("FALHA: limite de pulsos por ciclo; verifique sensor, bomba e irrigacao. Reinicie apos inspecao.");
@@ -148,7 +221,10 @@ void atualizarBomba(int umidade, bool aguaDisponivel)
         {
             cicloIrrigacaoSolicitado = false;
             falhaLimiteIrrigacao = true;
-            web.estatisticasIrrigacao().registrarFalhaLimite();
+            if (!web.estatisticasIrrigacao().registrarFalhaLimite())
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
+            web.registrarEventoFalha(CodigoFalhaIrrigador::LIMITE_PULSOS_ATINGIDO,
+                                     pulsosBombaNoCiclo);
             faseBomba = FaseBomba::FALHA_LIMITE;
             definirBomba(false, "Bomba DESLIGADA - limite de pulsos atingido");
             Serial.println("FALHA: limite de pulsos por ciclo; verifique sensor, bomba e irrigacao. Reinicie apos inspecao.");
@@ -249,15 +325,25 @@ void setup()
     botaoEstavel = botaoAnterior;
     instanteMudancaBotao = millis();
 
+    EEPROM.begin(IrrigadorSettings::EEPROM_BYTES);
+    if (!historicoFalhas.begin())
+        Serial.println(F("[FALHAS] Nao foi possivel iniciar o historico persistente."));
+    const String motivoReset = ESP.getResetReason();
+    Serial.print(F("[BOOT] Motivo do reset: "));
+    Serial.println(motivoReset);
+    if (!historicoFalhas.registrar(CodigoFalhaIrrigador::INICIO,
+                                  classificarMotivoReset(motivoReset), 0))
+        Serial.println(F("[FALHAS] Nao foi possivel salvar o evento de inicializacao."));
+
     if (!oled.iniciar())
     {
         Serial.println("Falha ao iniciar OLED");
-
-        while (true)
-        {
-            delay(100);
-        }
+        oledDisponivel = false;
+        if (!historicoFalhas.registrar(CodigoFalhaIrrigador::OLED_INDISPONIVEL, 0, 0))
+            Serial.println(F("[FALHAS] Nao foi possivel salvar a falha do OLED."));
     }
+    else
+        oledDisponivel = true;
 
     if (!web.begin())
         Serial.println("Falha ao iniciar configuracao de rede/EEPROM; irrigacao local continua ativa.");
@@ -273,6 +359,8 @@ void loop()
     static bool primeiraLeitura = true;
     static bool aguaDisponivel = false;
     static bool primeiraLeituraNivel = true;
+    static bool falhaADC = false;
+    static uint8_t leiturasADCInvalidas = 0;
     bool atualizarTela = false;
 
     const uint8_t nivelBruto = sensorNivelAgua.lerNivelBruto();
@@ -282,20 +370,28 @@ void loop()
         const bool primeiraLeitura = primeiraLeituraNivel;
         primeiraLeituraNivel = false;
         aguaDisponivel = nivelAtual;
-        if (!primeiraLeitura && !aguaDisponivel)
-            web.estatisticasIrrigacao().registrarReservatorioVazio();
+        if (!aguaDisponivel)
+        {
+            if (!primeiraLeitura &&
+                !web.estatisticasIrrigacao().registrarReservatorioVazio())
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ESTATISTICAS_GRAVACAO_FALHOU);
+            web.registrarEventoFalha(CodigoFalhaIrrigador::RESERVATORIO_VAZIO,
+                                     primeiraLeitura ? 1 : 0);
+        }
+        else if (!primeiraLeitura)
+            web.registrarEventoFalha(CodigoFalhaIrrigador::RESERVATORIO_RESTAURADO);
         Serial.print("Nivel do reservatorio: ");
         Serial.println(aguaDisponivel ? "AGUA DETECTADA" : "SEM AGUA");
         atualizarTela = true;
     }
 
-    if (botaoPaginaPressionado())
+    if (oledDisponivel && botaoPaginaPressionado())
     {
         oled.alternarPagina();
         atualizarTela = true;
     }
 
-    if (oled.atualizarTemporizador())
+    if (oledDisponivel && oled.atualizarTemporizador())
         atualizarTela = true;
 
     const uint32_t agora = millis();
@@ -305,6 +401,28 @@ void loop()
         ultimaLeitura = agora;
         raw = sensor.lerRaw();
         umidade = irrigador.obterUmidade();
+
+        if (raw <= 4 || raw >= 1019)
+        {
+            if (leiturasADCInvalidas < 5)
+                ++leiturasADCInvalidas;
+            if (leiturasADCInvalidas >= 5 && !falhaADC)
+            {
+                falhaADC = true;
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ADC_FORA_DA_FAIXA,
+                                         static_cast<int16_t>(raw));
+            }
+        }
+        else
+        {
+            leiturasADCInvalidas = 0;
+            if (falhaADC)
+            {
+                falhaADC = false;
+                web.registrarEventoFalha(CodigoFalhaIrrigador::ADC_RESTAURADO,
+                                         static_cast<int16_t>(raw));
+            }
+        }
 
         Serial.print("ADC: ");
         Serial.print(raw);
@@ -322,9 +440,10 @@ void loop()
     }
 
     atualizarBomba(umidade, aguaDisponivel);
-    atualizarBuzzer(umidade, aguaDisponivel, !otaEmAndamento && oled.telaPrincipalAtiva());
+    atualizarBuzzer(umidade, aguaDisponivel,
+                    !otaEmAndamento && (!oledDisponivel || oled.telaPrincipalAtiva()));
 
-    if (atualizarTela && !otaEmAndamento)
+    if (oledDisponivel && atualizarTela && !otaEmAndamento)
     {
         oled.mostrar(raw, umidade, irrigador.obterDescricao(), aguaDisponivel, bombaLigada,
                      falhaLimiteIrrigacao, web.wifiConectado(), web.ssidAtual(), web.ipAtual(),
@@ -334,6 +453,17 @@ void loop()
 
     web.loop(raw, umidade, aguaDisponivel, bombaLigada, falhaLimiteIrrigacao,
              pulsosBombaNoCiclo);
+
+    monitorarConectividade(web.wifiConectado(), monitorRedeInicializado,
+                           monitorRedeEstavel, monitorRedeCandidato,
+                           monitorRedeJaConectou, monitorRedeDesde,
+                           CodigoFalhaIrrigador::WIFI_DESCONECTADO,
+                           CodigoFalhaIrrigador::WIFI_RESTAURADO);
+    monitorarConectividade(web.statusMqtt() == "Conectado", monitorMqttInicializado,
+                           monitorMqttEstavel, monitorMqttCandidato,
+                           monitorMqttJaConectou, monitorMqttDesde,
+                           CodigoFalhaIrrigador::MQTT_DESCONECTADO,
+                           CodigoFalhaIrrigador::MQTT_RESTAURADO);
 
     delay(1);
 }
